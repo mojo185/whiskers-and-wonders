@@ -1,7 +1,8 @@
 // De Kristalbergen: level als data, daaronder de spelregels (glijden, klimmen, licht, sneeuwballen).
 import { sfx } from './audio.js';
-import { input, consume } from './input.js';
-import { createCore, HALF } from './kern.js';
+import { input } from './input.js';
+import { createCore } from './kern.js';
+import { createClimb } from './klim.js';
 
 export const BERG = {
   area: 'berg', width: 8600, demoY: -1090, whale: 120,
@@ -27,7 +28,7 @@ export const BERG = {
   // licht valt uit het plafond; elk kristal schiet het weg in de richting van zijn punt (0 → 1 ↓ 2 ← 3 ↑)
   sun: [3050, -468], kristal: [[3050, -230], [3640, -230], [3640, -560], [4020, -560], [4020, -230]], start: [2, 1, 2, 3, 2], goal: [0, 3, 0, 1, 0],
   deur: [{ x: 3372, y: -470, w: 28, h: 300 }, { x: 4186, y: -460, w: 28, h: 290 }], cave: [2850, 4186],
-  yeti: { x: 7650, from: 7030, a: 7480, b: 7820, y: -430 }, top: { x: 8260, y: -690 },
+  yeti: { x: 7650, from: 7030, a: 7480, b: 7820, y: -430 }, top: { x: 8260, y: -690 }, balloon: 8470,
 };
 const B = BERG, DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const TALK = {
@@ -47,9 +48,9 @@ const TALK = {
 export function createBerg(save, hooks) {
   const q = save.berg, core = createCore({ save, hooks, level: { ...B, checkpoints: B.checkpoints.map((c) => c[0]) }, prog: q, fall: ['splash', '#d8f0ff'] });
   const { state, p, persist, burst, near, bump } = core, [sx, sy] = B.checkpoints[q.checkpoint] || B.checkpoints[0];
-  Object.assign(p, { x: sx, y: sy, climb: null }); state.safeX = sx; state.safeY = sy;
+  Object.assign(p, { x: sx, y: sy }); state.safeX = sx; state.safeY = sy;
   Object.assign(state, {
-    level: B, hoog: true, bloom: q.restored ? 1 : 0, wavePt: { x: B.top.x, y: B.top.y - 90 }, dark: 0, slide: 0, slope: 0, rush: 0, climbT: 0,
+    level: B, hoog: true, bloom: q.restored ? 1 : 0, wavePt: { x: B.top.x, y: B.top.y - 90 }, dark: 0, slide: 0, slope: 0, rush: 0,
     kristal: q.deur2 ? [...B.goal] : q.deur1 ? [0, ...B.start.slice(1)] : [...B.start], turnT: B.start.map(() => 0), beam: [], melt: [q.deur1 ? 0 : 1, q.deur2 ? 0 : 1], heat: [0, 0], hint: -1, think: 0,
     mover: { x: B.mover.x, y: B.mover.a, w: B.mover.w, moves: true, kind: 'kristal' }, gondel: { x: B.gondel.x, y: B.gondel.b, w: B.gondel.w, moves: true, kind: 'gondel' }, gT: 0,
     kuikens: B.kuikens.map(([x, y], i) => ({ x, y, i, mode: q.kuikens.includes(i) ? 'home' : 'lost', t: 0 })),
@@ -88,16 +89,7 @@ export function createBerg(save, hooks) {
     if (p.x > B.cave[0] && p.x < B.cave[1] && !q.deur2) { state.think += dt; if (state.think > 45) state.hint = B.goal.findIndex((g, i) => !locked(i) && state.kristal[i] !== g); }
   }
 
-  // --- klimmen: tegen de muur duwen is omhoog, loslaten is blijven hangen ---
-  const wallAt = () => B.walls.find((w) => Math.abs(p.x - (w.x - w.dir * HALF)) < 9 && p.y > w.y0 + 4 && p.y - 30 < w.y1);
-  function climb(dt) {
-    const w = p.climb, up = input.x * w.dir > 0.3 || input.y < -0.3, away = input.x * w.dir < -0.5;
-    if (consume('jump')) { if (away) { p.climb = null; p.vx = -w.dir * 260; p.vy = -480; sfx('jump'); return; } p.vy = -430; sfx('jump', 0, 0.6); }
-    else if (away && !up) { p.climb = null; p.vx = -w.dir * 120; p.vy = 0; return; }
-    const want = up ? -185 : input.y > 0.3 ? 210 : 0; p.vy += (want - p.vy) * Math.min(1, dt * 9); p.vx = 0; p.x = w.x - w.dir * HALF; p.face = w.dir; p.ground = false; p.air2 = false; p.on = null; p.glide = 0; p.y += p.vy * dt;
-    state.climbT += Math.abs(p.vy) * dt; if (state.climbT > 34) { state.climbT = 0; sfx(`stap${Math.floor(Math.random() * 3)}`, 0, 0.6); burst(w.x, p.y - 30, '#ffffff', 2); }
-    if (p.y <= w.y0) { p.climb = null; p.y = w.y0; p.x = w.x + w.dir * 24; p.vy = 0; p.ground = true; sfx('land', 0, 0.6); } else if (p.y > w.y1 + 6) { p.climb = null; p.vy = 0; }
-  }
+  const climb = createClimb({ state, p, burst, walls: () => (save.klim ? B.walls : []) });
   // --- glijden: vanzelf naar beneden op de slee; teruglopen kan altijd ---
   function slide(dt) {
     const r = B.ramps.find((a) => p.x > a[0] && p.x < a[2]), was = state.slide; state.slide = 0;
@@ -173,6 +165,7 @@ export function createBerg(save, hooks) {
       ...B.kristal.map(([x, y], i) => ({ x, y: y + 60, glyph: '🔄', far: 56, fary: 45, go: () => turn(i), i })).filter((o) => !locked(o.i)),
       ...B.piles.filter(([x]) => x < 6900 || !q.yeti || q.restored).map(([x, y]) => ({ x, y, glyph: '✋', far: 56, go: grab })),
       ...(q.yeti ? [{ x: state.yeti.x, y: state.yeti.y, glyph: '💬', far: 80, go: () => talk('yeti') }] : []),
+      ...(q.restored ? [{ x: B.balloon, y: -690, glyph: '🎈', far: 90, go: () => hooks.travel('wolk') }] : []),
       ...(q.ster && !q.restored ? [{ ...B.top, glyph: '⭐', far: 90, go: restore }] : []),
     ];
   }
@@ -183,9 +176,9 @@ export function createBerg(save, hooks) {
     state.mover.y = (B.mover.a + B.mover.b) / 2 + Math.cos(state.t * 0.85) * (B.mover.a - B.mover.b) / 2;
     if (q.gondel) { state.gT = (state.gT + dt) % 15; const u = state.gT, e = (v) => v * v * (3 - 2 * v), k = u < 2.5 ? 0 : u < 7.5 ? e((u - 2.5) / 5) : u < 10 ? 1 : 1 - e((u - 10) / 5); state.gondel.y = B.gondel.b + (B.gondel.a - B.gondel.b) * k; }
     else if (p.ground && p.x > 6900 && p.y === -430) { q.gondel = true; persist(); hooks.toast('🚡 De kabelbaan werkt weer!'); sfx('turn'); }
-    if (p.climb) climb(dt); else {
+    if (p.climb) climb.step(dt); else {
       core.move(dt); slide(dt);
-      if (save.klim && !state.slide && p.stun <= 0) { const w = wallAt(); if (w && (input.x * w.dir > 0.3 || (input.y < -0.3 && !p.ground))) { p.climb = w; p.vy = Math.min(0, p.vy * 0.4); sfx('tik', 0, 0.5); } }
+      if (!state.slide) climb.grab();
     }
     B.checkpoints.forEach(([x, y], i) => { if (i !== q.checkpoint && p.ground && Math.abs(p.x - x) < 50 && Math.abs(p.y - y) < 8) { q.checkpoint = i; persist(); } });
     core.collectSparks(); updateLight(dt); updateKuikens(dt); updateBalls(dt); if (p.x > 6700) updateYeti(dt);

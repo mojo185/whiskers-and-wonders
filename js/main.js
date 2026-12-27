@@ -5,6 +5,7 @@ import { createWorld } from './world.js';
 import { createValley } from './vallei.js';
 import { createZee } from './zee.js';
 import { createBerg } from './berg.js';
+import { createWolk } from './wolk.js';
 import { render, initRender, switchArea, artArea, setSize, stats, VIEW_H } from './render.js';
 import { showMenu, closeMenu, menuOpen, updateMenu, animalCard } from './ui.js';
 import { ANIMALS, drawNpc } from './characters.js';
@@ -17,8 +18,8 @@ initAudio(settings);
 
 // een wereld op de achtergrond van het hoofdmenu
 const QUIET = { save() {}, talk() {}, toast() {}, restored() {}, travel() {} };
-const full = () => { const d = store.newSave('fox'); return { ...d, restored: true, bridge: true, cloud: true, mirrors: true, mill: true, wings: true, glide: true, vallei: { ...d.vallei, restored: true, gate: true, gears: [1, 1, 1], tracks: true, blik: true }, licht: true, zee: { ...d.zee, restored: true, gate: true, wheels: [1, 1], lamps: [1, 1, 1], inkt: true, pearl: true, babies: [0, 1, 2, 3, 4] }, klim: true, berg: { ...d.berg, restored: true, deur1: true, deur2: true, yeti: true, ster: true, gondel: true, kuikens: [0, 1, 2] } }; };
-const build = (data, hooks) => ({ vallei: createValley, zee: createZee, berg: createBerg }[data.area] || createWorld)(data, hooks);
+const full = () => { const d = store.newSave('fox'); return { ...d, restored: true, bridge: true, cloud: true, mirrors: true, mill: true, wings: true, glide: true, vallei: { ...d.vallei, restored: true, gate: true, gears: [1, 1, 1], tracks: true, blik: true }, licht: true, zee: { ...d.zee, restored: true, gate: true, wheels: [1, 1], lamps: [1, 1, 1], inkt: true, pearl: true, babies: [0, 1, 2, 3, 4] }, klim: true, berg: { ...d.berg, restored: true, deur1: true, deur2: true, yeti: true, ster: true, gondel: true, kuikens: [0, 1, 2] }, wolk: { ...d.wolk, restored: true, regen: true, zon: true, sterren: [1, 1, 1, 1, 1], gezien: true, kleuren: [1, 1, 1, 1], nevel: true } }; };
+const build = (data, hooks) => ({ vallei: createValley, zee: createZee, berg: createBerg, wolk: createWolk }[data.area] || createWorld)(data, hooks);
 const demos = {};
 const demoWorld = () => (demos[artArea()] ||= (() => { const d = build({ ...full(), area: artArea() }, QUIET); if (d.cloud) d.cloud.x = -900; return d; })()); // wolk niet achter de titel
 
@@ -62,11 +63,11 @@ function showLine() {
   dialogLift = Math.max(0, $('dialog').offsetHeight / scale + 18 - 96);
   speak(text, dialog.id);
 }
-function talk(id, name, lines) {
-  dialog = { id, lines, i: 0 };
+function talk(id, name, lines, then) {
+  dialog = { id, lines, i: 0, then };
   $('who').textContent = name; $('dialog').hidden = false;
   const p = $('portrait').getContext('2d'); p.clearRect(0, 0, 120, 120);
-  p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'hog' ? 50 : id === 'schild' ? 17 : id === 'mama' ? 50 : 45, id === 'owl' ? 104 : id === 'lapje' || id === 'blik' ? 82 : ['schild', 'mama', 'inkt'].includes(id) ? 90 : ['mo', 'pip', 'yeti'].includes(id) ? 100 : 72, 1); p.restore();
+  p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'hog' ? 50 : id === 'schild' ? 17 : id === 'mama' ? 50 : id === 'wol' ? 30 : 45, id === 'owl' ? 104 : id === 'lapje' || id === 'blik' ? 82 : ['schild', 'mama', 'inkt'].includes(id) ? 90 : id === 'nevel' ? 92 : id === 'wol' ? 88 : ['mo', 'pip', 'yeti'].includes(id) ? 100 : 72, 1, id === 'nevel' && world.count ? { n: world.count(), mode: world.s.wolk.nevel ? 'friend' : 'drift', dir: 1 } : undefined); p.restore();
   world.player.vx = 0; showLine();
 }
 // de tik of knop die het gesprek opende mag niet meteen doorklikken
@@ -74,7 +75,7 @@ const ready = () => dialog && performance.now() - dialog.shown > (dialog.i === 0
 function advance() {
   if (!ready()) return;
   if (++dialog.i < dialog.lines.length) return showLine();
-  dialog = null; $('dialog').hidden = true; hush(); clearPressed();
+  const next = dialog.then; dialog = null; $('dialog').hidden = true; hush(); clearPressed(); next?.();
 }
 let tapAt = 0;
 $('dialog').addEventListener('pointerdown', () => { tapAt = performance.now(); });
@@ -88,7 +89,7 @@ $('dialog').addEventListener('click', (e) => {
 let busy = false;
 async function ensureArt(area) {
   if (artArea() === area) return;
-  busy = true; const l = $('loading'); l.hidden = false; l.classList.remove('done'); $('bar').style.width = '0'; $('loadText').textContent = { vallei: '🧸 Op weg naar de Speelgoedvallei...', berg: '🐋 Op de rug van de walvis naar de Kristalbergen...', zee: '🫧 Blub blub, naar de Onderwaterwereld...', bos: '🌳 Op weg naar het Fluisterbos...' }[area];
+  busy = true; const l = $('loading'); l.hidden = false; l.classList.remove('done'); $('bar').style.width = '0'; $('loadText').textContent = { vallei: '🧸 Op weg naar de Speelgoedvallei...', wolk: '🎈 Omhoog, naar het Wolkenrijk...', berg: '🐋 Op de rug van de walvis naar de Kristalbergen...', zee: '🫧 Blub blub, naar de Onderwaterwereld...', bos: '🌳 Op weg naar het Fluisterbos...' }[area];
   await new Promise((r) => setTimeout(r, 60)); await switchArea(area, (u) => { $('bar').style.width = `${u * 100}%`; });
   l.classList.add('done'); setTimeout(() => { if (!busy) l.hidden = true; }, 850); busy = false;
 }
@@ -114,15 +115,16 @@ function celebrate() {
     bos: ['🌳 Het bos leeft weer!', 'Je hebt de Hartboom wakker gemaakt.', +s.crownFound + +s.trail, 2, 'vallei'],
     vallei: ['🎠 De speeldoos speelt weer!', 'Al het speelgoed danst. Dat heb jij gedaan!', +s.hat, 1, 'zee'],
     zee: ['🌊 De zee straalt weer!', 'De Maanparel geeft licht aan alle vissen.', +s.bril, 1, 'berg'],
-    berg: ['🌌 Het noorderlicht danst weer!', 'De Noordster straalt boven alle bergen.', +s.oor, 1, null] }[a];
+    berg: ['🌌 Het noorderlicht danst weer!', 'De Noordster straalt boven alle bergen.', +s.oor, 1, 'wolk'],
+    wolk: ['🌈 De hele wereld heeft weer kleur!', 'Van het bos tot in de wolken: jij hebt iedereen geholpen. Dank je wel, kleine held!', +s.cape, 1, null] }[a];
   showMenu({
     title: E[0], html: `<p>${E[1]}</p><p>✦ ${world.prog.sparks.length} van ${world.level.sparks.length} lichtjes · 🎁 ${E[2]} van ${E[3]} ${E[3] > 1 ? 'geheimen' : 'geheim'}</p>`,
     items: [...(E[4] ? [{ label: PLACES[E[4]], go: () => travel(E[4]) }] : []), { label: '▶ Verder ontdekken', go: resume }, { label: '🏠 Hoofdmenu', go: mainMenu }],
     back: resume, focus: E[4] ? 1 : 0,
   });
 }
-const PLACES = { bos: '🌳 Naar het Fluisterbos', vallei: '🧸 Naar de Speelgoedvallei', zee: '🌊 Naar de Onderwaterwereld', berg: '🏔️ Naar de Kristalbergen' };
-const open = (s) => ['bos', ...(s.restored ? ['vallei'] : []), ...(s.vallei.restored ? ['zee'] : []), ...(s.zee.restored ? ['berg'] : [])];
+const PLACES = { bos: '🌳 Naar het Fluisterbos', vallei: '🧸 Naar de Speelgoedvallei', zee: '🌊 Naar de Onderwaterwereld', berg: '🏔️ Naar de Kristalbergen', wolk: '🌈 Naar het Wolkenrijk' };
+const open = (s) => ['bos', ...(s.restored ? ['vallei'] : []), ...(s.vallei.restored ? ['zee'] : []), ...(s.zee.restored ? ['berg'] : []), ...(s.berg.restored ? ['wolk'] : [])];
 function travelMenu() {
   showMenu({ title: '🗺️ Waarheen?', items: [...open(world.s).filter((x) => x !== world.area).map((x) => ({ label: PLACES[x], go: () => travel(x) })), { label: '↩ Terug', go: () => pauseMenu() }], back: () => pauseMenu() });
 }
@@ -146,7 +148,7 @@ function play(i) { settings.last = i; store.saveSettings(settings); start(i, sto
 function slotMenu(mode) {
   const items = [0, 1, 2].map((i) => {
     const d = store.load(i);
-    const html = d ? `<canvas data-animal="${d.animal}" data-crown="${d.crownOn ? 1 : 0}" width="240" height="240"></canvas><span>${ANIMALS[d.animal].name} ${d.restored ? '🌳' : ''}${d.vallei.restored ? '🎠' : ''}${d.zee.restored ? '🌊' : ''}${d.berg.restored ? '🌌' : ''}<br>✦ ${d.sparks.length + d.vallei.sparks.length + d.zee.sparks.length + d.berg.sparks.length}</span>`
+    const html = d ? `<canvas data-animal="${d.animal}" data-crown="${d.crownOn ? 1 : 0}" width="240" height="240"></canvas><span>${ANIMALS[d.animal].name} ${d.restored ? '🌳' : ''}${d.vallei.restored ? '🎠' : ''}${d.zee.restored ? '🌊' : ''}${d.berg.restored ? '🌌' : ''}${d.wolk.restored ? '🌈' : ''}<br>✦ ${d.sparks.length + d.vallei.sparks.length + d.zee.sparks.length + d.berg.sparks.length + d.wolk.sparks.length}</span>`
       : `<span style="font-size:64px;line-height:120px">＋</span><span>Leeg</span>`;
     return { cls: 'card', html, go: () => {
       if (mode === 'load') return d ? play(i) : animalMenu(i);
@@ -178,6 +180,7 @@ function pauseMenu(focus = 0) {
   if (world.s.hat) items.push({ label: world.s.hatOn ? '🥳 Feestmuts afzetten' : '🥳 Feestmuts opzetten', go: () => { world.s.hatOn = !world.s.hatOn; persist(); pauseMenu(items.findIndex((x) => x.label.includes('🥳'))); } });
   if (world.s.bril) items.push({ label: world.s.brilOn ? '🤿 Duikbril afzetten' : '🤿 Duikbril opzetten', go: () => { world.s.brilOn = !world.s.brilOn; persist(); pauseMenu(items.findIndex((x) => x.label.includes('🤿'))); } });
   if (world.s.oor) items.push({ label: world.s.oorOn ? '🎧 Oorwarmers afzetten' : '🎧 Oorwarmers opzetten', go: () => { world.s.oorOn = !world.s.oorOn; persist(); pauseMenu(items.findIndex((x) => x.label.includes('🎧'))); } });
+  if (world.s.cape) items.push({ label: world.s.capeOn ? '🌈 Regenboogcape af' : '🌈 Regenboogcape om', go: () => { world.s.capeOn = !world.s.capeOn; persist(); pauseMenu(items.findIndex((x) => x.label.includes('🌈'))); } });
   if (world.s.restored) items.push({ label: '🗺️ Reizen', go: travelMenu });
   items.push({ label: '🏠 Hoofdmenu', go: () => mainMenu() });
   showMenu({ title: 'Pauze', items, back: resume, focus });
@@ -264,7 +267,7 @@ function frame(now) {
   }
   if (used) clearPressed(); // een knopdruk geldt voor precies één rekenstap-ronde
   if ((soundT += dt) > 0.25) { // vier keer per seconde is genoeg
-    soundT = 0; const m = world?.sound(); setTheme(m ? m.theme : { vallei: 'feest', zee: 'zeefeest', berg: 'bergfeest' }[artArea()] || 'blij'); setNature(m ? { wind: m.wind, vogels: m.vogels, water: m.water } : { wind: 0.4, vogels: 0.7, water: 0 });
+    soundT = 0; const m = world?.sound(); setTheme(m ? m.theme : { vallei: 'feest', zee: 'zeefeest', berg: 'bergfeest', wolk: 'finale' }[artArea()] || 'blij'); setNature(m ? { wind: m.wind, vogels: m.vogels, water: m.water } : { wind: 0.4, vogels: 0.7, water: 0 });
     duck(!!dialog || (!!world && menuOpen()));
   }
   refreshHud();
@@ -286,7 +289,7 @@ window.__ww = { ready: false, get world() { return world; }, get dialog() { retu
   travel, ensureArt,
   view(v, animal) {
     closeMenu(); dialog = null; $('dialog').hidden = true;
-    const nv = store.newSave(animal), w = build({ ...nv, area: artArea(), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored, wings: !!v.wings, shadeFriend: !!v.friend, ...v.save, vallei: { ...nv.vallei, ...v.vallei }, zee: { ...nv.zee, ...v.zee }, berg: { ...nv.berg, ...v.berg } }, QUIET); if (v.also) Object.assign(w, v.also);
+    const nv = store.newSave(animal), w = build({ ...nv, area: artArea(), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored, wings: !!v.wings, shadeFriend: !!v.friend, ...v.save, vallei: { ...nv.vallei, ...v.vallei }, zee: { ...nv.zee, ...v.zee }, berg: { ...nv.berg, ...v.berg }, wolk: { ...nv.wolk, ...v.wolk } }, QUIET); if (v.also) Object.assign(w, v.also);
     Object.assign(w.player, { x: v.x, y: v.y || 430 }); w.bridgeGrow = v.bridgeGrow ?? w.bridgeGrow; w.t = 2; if (v.y) w.cover = 0; w.follow(viewW); if (w.swim) w.dark = v.dark || 0; if (v.set) { Object.assign(w.cloud, v.set); w.update = () => {}; } if (v.freeze) { w.cave = v.cave || 0; w.update = () => {}; } if (v.mode) { w.shade.mode = v.mode; w.update = () => {}; } if (v.wing) { w.player.ground = false; w.player.vy = -200; w.player.wing = 0.3; w.update = () => {}; } if (v.bloom) { w.bloom = v.bloom; if (v.bloom < 1) w.update = () => {}; }
     world = w;
   } };

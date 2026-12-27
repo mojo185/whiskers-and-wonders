@@ -58,7 +58,7 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
     if (p.ground) p.air2 = false;
     if (p.ground && wasAir && falling > 250) { p.squash = 0.18; dust(7, 60); sfx('land'); }
     p.squash = Math.max(0, p.squash - dt);
-    if (p.y > 540) { // gevallen: meteen terug op de kant waar je sprong, niets kwijt
+    if (p.y > (state.fallY ?? 540)) { // gevallen: meteen terug op de kant waar je sprong, niets kwijt
       sfx(fall[0]); burst(p.x, 465, fall[1], 16);
       p.x = state.safeX ?? level.checkpoints[prog.checkpoint]; p.y = state.safeY ?? 430; p.off = 0; p.vx = p.vy = 0; p.ground = true;
     }
@@ -81,8 +81,8 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
   // tijdens een gesprek: netjes naast elkaar staan en de camera komt dichterbij
   state.partners = () => [];
   state.idle = (dt, viewW, lift = 0) => {
-    state.t += dt; state.target = state.tip = null; if (state.swim || state.hoog) lift = Math.max(0, (state.player.y - (state.camY || 0) - 450) * 1.32 + 200); // in zee: diertje altijd boven het tekstvak, nooit uit beeld
-    state.lift += (lift - state.lift) * Math.min(1, dt * 4); state.zoom += (1.32 - state.zoom) * Math.min(1, dt * 3);
+    state.t += dt; state.target = state.tip = null; const near = state.wide?.() ? 1.02 : 1.32; if (state.swim || state.hoog) lift = Math.max(0, (state.player.y - (state.camY || 0) - 450) * near + 200); // in zee: diertje altijd boven het tekstvak, nooit uit beeld
+    state.lift += (lift - state.lift) * Math.min(1, dt * 4); state.zoom += (near - state.zoom) * Math.min(1, dt * 3);
     const n = state.partners().find((o) => Math.abs(o.x - p.x) < 75);
     if (n && p.ground) { const side = p.x <= n.x ? -1 : 1, d = n.x + side * 66 - p.x; p.vx = Math.abs(d) > 3 ? Math.sign(d) * 110 : 0; p.x += Math.abs(d) > 3 ? p.vx * dt : 0; p.face = p.vx ? Math.sign(p.vx) : -side; } else p.vx = 0;
     state.follow(viewW, Math.min(1, dt * 4));

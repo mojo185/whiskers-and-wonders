@@ -56,6 +56,21 @@ Heenreis: de walvis in de Onderwaterwereld, zodra de Maanparel straalt, of via P
 5. **Yoep de yeti:** een sneeuwballengevecht, geen strijd. Een roze cirkel toont waar zijn bal valt; pak zelf een bal (✋) en gooi (✋). Drie keer raak. Na vier keer geraakt worden gooit hij trager.
 6. De Noordster terug op de top brengt het noorderlicht. Geheim: drie pinguïnkuikens op hoge plekjes geven oorwarmers.
 
+## Wolkenrijk (vijfde gebied, finale)
+
+Heenreis: de luchtballon op de top van de Kristalbergen, zodra het noorderlicht danst, of via Pauze > Reizen.
+
+**Het verhaal rond:** kleine Nevel stopte alle kleuren weg, uit angst dat ze zouden opraken. Hij gluurt al drie keer om een hoekje voor je hem ontmoet. Hij wordt niet verslagen: de vrienden uit de vorige gebieden geven hem elk een kleur, en hij leert dat kleuren méér worden als je ze deelt.
+
+1. Springwolk (veert je omhoog) en oploswolken (lossen op na 1,3 s, komen vanzelf terug).
+2. Zaadje: breng een regenwolkje en een zonnetje, in elke volgorde. De klimplant groeit en je klimt omhoog.
+3. Zweven op opwaartse wind met zijwind. Rustwolkjes onderweg.
+4. Vijf sterren aanraken, in elke volgorde; dan wordt de Sterrenwalvis wakker en draagt hij je naar de overkant.
+5. **Finale:** vier vrienden, vier vaardigheden, vrije volgorde: Mopperwolk (dubbele sprong), Kapitein Blik (zweven), Inktje (waterbel), Yoep (klimmen). Nevel niest mistballen; roze cirkels tonen de richting. Na vier keer geraakt worden gaat het trager.
+6. De Regenboogbron wekken: regenboog, feest en slot. Geheim: de regenboogcape op het verborgen eiland onder de sterren.
+
+Vallen brengt je terug op het laatste eiland. `js/klim.js` bevat het klimmen, gedeeld met de Kristalbergen.
+
 ## Gebieden toevoegen
 `js/kern.js` bevat alles wat elk gebied deelt (beweging, zweven, deeltjes, camera). Een gebied bestaat uit: spelregels en leveldata (`vallei.js`), beelden (`art-vallei.js`, pas geladen bij het reizen) en opbouw (`render-vallei.js`). Bij het reizen worden de beelden van het vorige gebied uit het geheugen verwijderd.
 
@@ -75,6 +90,7 @@ Heenreis: de walvis in de Onderwaterwereld, zodra de Maanparel straalt, of via P
 | js/vallei.js, art-vallei.js, render-vallei.js | de Speelgoedvallei |
 | js/zee.js, art-zee.js, render-zee.js, characters-zee.js | de Onderwaterwereld |
 | js/berg.js, art-berg.js, render-berg.js, characters-berg.js | de Kristalbergen |
+| js/wolk.js, art-wolk.js, render-wolk.js, characters-wolk.js | het Wolkenrijk en de finale |
 | js/render.js | beeldopbouw in lagen, camera, wat waar staat |
 | js/gl.js | WebGL2: sprites, spiegelend water, gloed, zonnestralen, kleurgolf |
 | js/art.js | schildert alle decorstukken bij het opstarten |

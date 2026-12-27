@@ -1,7 +1,7 @@
 // Tekent de Kristalbergen: noorderlicht, bergen in lagen, ijsbanen, kristalgrot en lichtstralen.
 import { BERG as B } from './berg.js';
 import { drawNpc } from './characters.js';
-const Q = new Float32Array(8), DECO = [['hut', 460, 0.95], ['iglo', 2230, 0.9], ['den0', 600, 0.8], ['den1', 720, 0.62], ['den1', 250, 0.72], ['den0', 1990, 0.66], ['den0', 2480, 0.78], ['den1', 4470, 0.7], ['den0', 6250, 0.8], ['den1', 6330, 0.62], ['den0', 6960, 0.7], ['den1', 7900, 0.72], ['den0', 8440, 0.8], ['den1', 8520, 0.62]], floor = (x) => (x > 7960 ? -690 : x > 6900 ? -430 : x > 4300 && x < 4560 ? -170 : 430);
+const Q = new Float32Array(8), DECO = [['hut', 460, 0.95], ['iglo', 2230, 0.9], ['den0', 600, 0.8], ['den1', 720, 0.62], ['den1', 250, 0.72], ['den0', 1990, 0.66], ['den0', 2480, 0.78], ['den1', 4470, 0.7], ['den0', 6250, 0.8], ['den1', 6330, 0.62], ['den0', 6960, 0.7], ['den1', 7900, 0.72]], floor = (x) => (x > 7960 ? -690 : x > 6900 ? -430 : x > 4300 && x < 4560 ? -170 : 430);
 // noorderlicht: een wapperend gordijn van smalle stroken
 function curtain(e, seed, y0, h, a) { const { G, A, t, w, cam } = e, S = A.aurora, n = 84, f = (u) => y0 + Math.sin(u * 5 + t * 0.35 + seed - cam * 0.0006) * 46 + Math.sin(u * 13 - t * 0.6 + seed * 2) * 16; for (let i = 0; i < n; i++) { const u = i / n, v = (i + 1) / n, ya = f(u), yb = f(v), k = 0.6 + 0.4 * Math.sin(u * 17 + t * 0.9 + seed), hh = h * (0.8 + 0.3 * Math.sin(u * 9 + seed + t * 0.4)), c = 0.5 + 0.5 * Math.sin(u * 4 + seed + t * 0.12); Q[0] = u * w; Q[1] = ya - hh; Q[2] = v * w; Q[3] = yb - hh; Q[4] = v * w; Q[5] = yb; Q[6] = u * w; Q[7] = ya; G.quad(S.t, Q, [S.uv[0] + 0.004, S.uv[1], S.uv[0] + 0.005, S.uv[3]], 0.35 + c * 0.6, 1 - c * 0.42, 0.72 + c * 0.28, a * k, 0, 0, 0); } }
 export function bergBack(e) {
@@ -61,6 +61,7 @@ export function bergWorld(e) {
     if (!q.yeti && y.mode !== 'aim') put(A.noordster, y.x - y.dir * 62, y.y - 26, { k: 0.5, tint: [0.86, 0.88, 1], rot: Math.sin(t) * 0.1 });
   }
   for (const b of state.balls) put(A.sneeuwbal, b.x, b.y, { k: b.mine ? 0.9 : 1.05, rot: t * 8 }); if (state.ball) put(A.sneeuwbal, player.x + player.face * 4, player.y - 92 + Math.sin(t * 6) * 2);
+  if (q.restored && bloom > 0.3 && vis(B.balloon, -850, 260)) put(A.luchtballon, B.balloon, -686 + Math.sin(t * 1.1) * 4, { k: 0.8, rot: Math.sin(t * 0.7) * 0.02 });
   // top met de Noordster
   if (vis(B.top.x, B.top.y - 80, 400)) { const { x, y: Y } = B.top; put(A.sokkel, x, Y + 4); if (q.restored) { if (bloom > 0) { light(x, Y - 140, 300, [1, 0.9, 0.6], bloom * 0.24); put(A.beam, x, Y - 480, { kx: 10, ky: 1.1 * bloom, rot: Math.PI / 2, tint: [0.8, 1, 0.9], a: 0.26 * bloom, solid: 0 }); } light(x, Y - 140, 96 + Math.sin(t * 2) * 8, gold, 0.55); put(A.noordster, x, Y - 140 + Math.sin(t * 1.4) * 6, { k: 1.1, rot: Math.sin(t * 0.8) * 0.1 }); } else if (q.ster) light(x, Y - 100, 70 + Math.sin(t * 4) * 12, gold, 0.8); }
   if (q.restored && bloom > 0.4) { figure('mo2', B.top.x - 150, B.top.y + 1 - Math.abs(Math.sin(t * 4)) * 14, (c, a, b) => drawNpc(c, 'mo', a, b, t)); figure('pip2', B.top.x + 165, B.top.y + 1 - Math.abs(Math.sin(t * 4 + 1)) * 12, (c, a, b) => drawNpc(c, 'pip', a, b, t)); }

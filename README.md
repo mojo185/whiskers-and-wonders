@@ -3,7 +3,7 @@
 Een warm avontuur in een bos dat zijn kleur kwijt is, voor spelers van ongeveer 6 jaar.
 Geen reclame, geen aankopen, geen tracking, geen account. Werkt offline.
 
-**Status: vier gebieden speelbaar (Fluisterbos, Speelgoedvallei, Onderwaterwereld en Kristalbergen). Nog in ontwikkeling.**
+**Status: alle vijf de gebieden speelbaar, met begin, midden en slot (Fluisterbos, Speelgoedvallei, Onderwaterwereld, Kristalbergen en Wolkenrijk). Nog in ontwikkeling.**
 
 ## Online zetten met GitHub Pages
 Repo → **Settings** → **Pages** → *Deploy from a branch* → `main` en `/ (root)` → **Save**.
@@ -22,3 +22,4 @@ Open het spel één keer met internet; daarna werkt het offline.
     node tests/vallei.mjs            # speelt de Speelgoedvallei uit
     node tests/zee.mjs               # speelt de Onderwaterwereld uit
     node tests/berg.mjs              # speelt de Kristalbergen uit
+    node tests/wolk.mjs              # speelt het Wolkenrijk en de finale uit

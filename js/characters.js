@@ -1,6 +1,7 @@
 // Alle figuren: vectorpoppetjes met botten, vacht, sjaal en gezichtsuitdrukking.
 import { SEA } from './characters-zee.js';
 import { PEAK } from './characters-berg.js';
+import { SKY } from './characters-wolk.js';
 export const ANIMALS = {
   fox:    { name: 'Vosje',     hi: '#ffb05a', body: '#f07a2a', lo: '#b5431d', light: '#fff4e0', lightLo: '#f2cda2', sock: '#5a2a22', inner: '#5a2a22', iris: ['#ffcf4a', '#c96a12'], scarf: ['#38c6b4', '#167a86'], nose: '#2a1517' },
   cat:    { name: 'Katje',     hi: '#c3c4ea', body: '#8f8fc4', lo: '#54508c', light: '#fbf7ff', lightLo: '#cfc6ea', sock: '#fbf7ff', inner: '#f3a4b8', iris: ['#7ff0c8', '#1b8f86'], scarf: ['#ff7f9e', '#b83268'], nose: '#e8748c' },
@@ -103,6 +104,7 @@ function paintAnimal(c, k, t, o) {
     const hx = up2 > 0.02 ? sx + (i ? 9 : -9) * up2 : air ? sx + (up ? (i ? 9 : -7) : (i ? 11 : -11)) : happy ? sx + (i ? 9 : -9) : sx + sw * 10 + (i ? 2 : -1), hy = up2 > 0.02 ? sy + 11 - 24 * up2 : air ? sy + (up ? -5 : -8) : happy ? sy - 10 + Math.sin(t * 9 + i) * 2 : sy + 11 - Math.abs(sw) * 4;
     line(c, [sx, sy, (sx + hx) / 2 + (i ? 3 : -3), (sy + hy) / 2 + 2, hx, hy], 6.4, col); E(c, hx, hy, 4.1, 3.8, a.sock);
   };
+  if (o.cape) ['#ff8ca0', '#ffb870', '#ffe27a', '#98e4a0', '#8cbcff', '#c4a0f4'].forEach((k2, i) => { const f = (d) => { const lift = run * 1 + (air ? 0.8 : 0), w = Math.sin(t * (3 + lift * 6) + d) * (2 + lift * 3); return [-9 - lift * 25 - d * 2.6 + w * 0.4, -5 - lift * 13 + d * (1 - lift) * 0.5 + w * lift]; }; c.fillStyle = k2; c.beginPath(); c.moveTo(4 - i * 2.4, -33 - bob); c.lineTo(1.6 - i * 2.4, -33 - bob); const A2 = f(i + 1), B2 = f(i); c.quadraticCurveTo(-8 - i * 2.6, -22 - bob, A2[0], A2[1]); c.lineTo(B2[0] + 0.6, B2[1]); c.quadraticCurveTo(-5 - i * 2.6, -22 - bob, 4 - i * 2.4, -33 - bob); c.fill(); });
   tail(c, k, a, t, run, air ? vy : 0);
   arm(1, a.lo); leg(1, a.lo);
   // lijfje
@@ -315,6 +317,6 @@ function blik(c, t, { dir = -1, mode = 'friend', laugh = 0 }) { // opwindrobot
   c.strokeStyle = '#8a4058'; c.lineWidth = 1.5; c.beginPath(); if (glad) c.arc(1.5, -10, 3.6, 0.2, 2.9); else if (hot || diz) c.ellipse(1.5, -7.6, 2.6, 1.8, 0, 0, TAU); else { c.moveTo(-3, -7.6); c.lineTo(6, -7.6); } c.stroke();
 }
 export function drawNpc(c, id, x, y, t, o = {}) {
-  const V = { lapje, popjes, kever, blik, ...SEA, ...PEAK }[id]; if (V) return stage(c, x, y, (b) => V(b, t, o)); stage(c, x, y, (b) => (id === 'owl' ? owl(b, t) : id === 'shade' ? shade(b, t, o) : id === 'mouse' ? mouse(b, t, o) : id === 'cloud' ? cloud(b, t, o) : id === 'snail' ? snail(b, t, o) : hog(b, t))); }
+  const V = { lapje, popjes, kever, blik, ...SEA, ...PEAK, ...SKY }[id]; if (V) return stage(c, x, y, (b) => V(b, t, o)); stage(c, x, y, (b) => (id === 'owl' ? owl(b, t) : id === 'shade' ? shade(b, t, o) : id === 'mouse' ? mouse(b, t, o) : id === 'cloud' ? cloud(b, t, o) : id === 'snail' ? snail(b, t, o) : hog(b, t))); }
 export const pen = { E, LG, RG, eye, TAU };
 export const FIG = { S, BW, BH, OX, OY };

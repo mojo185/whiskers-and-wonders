@@ -331,6 +331,57 @@ def bergfeest(): # sleetocht: belletjes en dansende gitaar
     for at, p, d in melody(BERG_ECHO): m.add(celesta(hz(p), 1), at * b + hum(.004), .13 * vel(), .42, .45)
     return m.out()
 
+# --- Wolkenrijk ---
+WOLKEN_AKK = 'Gmaj9|D6|Em9|Cmaj7|Gmaj7|Bm7|Cmaj7|D7sus|Em7|Bm7|Cmaj7|G6|Am7|D7sus|Cmaj7 D6|G6'.replace('Em9', 'Em7')
+WOLKEN_MEL = '''D5:1 G5:1 B5:2|A5:1 F#5:1 D5:2|G5:1.5 F#5:.5 E5:2|G5:1 E5:1 C5:2|D5:1 G5:1 B5:1 D6:1|D6:1.5 B5:.5 F#5:2|E5:1 G5:1 C6:2|A5:3 -:1|
+B5:1.5 G5:.5 E5:2|F#5:1 B5:1 D6:2|C6:1 B5:1 G5:2|D5:3 -:1|E5:1 A5:1 C6:1 E6:1|D6:2 A5:2|C6:1 B5:1 A5:1 F#5:1|G5:3 -:1'''
+WOLKEN_ECHO = '-:4|-:3 D6:.5 F#6:.5|-:4|-:2 G5:.5 C6:.5 E6:1|-:4|-:3 F#6:.5 D6:.5|-:4|-:1 D5:.5 A5:.5 D6:1 G6:1|-:4|-:4|-:3 E6:.5 G6:.5|-:1 D5:.5 G5:.5 B5:1 D6:1|-:4|-:2 C6:1 G6:1|-:4|-:1 D5:.5 G5:.5 B5:1 G6:1'
+def wolken(): # zwevend: harpgolven, fluit en veel lucht
+    bpm = 84; b = 60 / bpm; m = Mix(16 * 4 * b); t = 0
+    for i, bar in enumerate(bars(WOLKEN_AKK)):
+        for c, n in bar:
+            root, v = chord(c, 52); lo = root - 12 if root >= 50 else root; lo = lo if lo >= 38 else lo + 12
+            for p in v[:4]: m.add(strings(hz(p), n * b), t * b, .17, (p % 5 - 2) * .25, .65)
+            m.add(bass(hz(lo), n * b), t * b + hum(), .27, 0, .13); up = v + [x + 12 for x in v] + [x + 24 for x in v[:2]]
+            for k in range(int(n * 4)): m.add(harp(hz(up[min(k % 8, 8 - k % 8 + 1) % len(up)]), 1), (t + k / 4) * b + hum(.008), .085 * vel(.12) * (1.3 if k % 8 == 0 else 1), .5 * np.sin(k * .8), .5)
+            t += n
+    for at, p, d in melody(WOLKEN_MEL): m.add(flute(hz(p), d * b * .96), at * b + hum(.012), .27 * vel(.04), .08, .55)
+    for at, p, d in melody(WOLKEN_ECHO): m.add(celesta(hz(p), 1), at * b + hum(.01), .13 * vel(), .45, .65)
+    return m.out()
+NEVEL_AKK = 'Bm|G|Em|F#7|Bm|D|Em|F#7|G|D|Em|Bm|G|Em|F#7|Bm'
+NEVEL_MEL = '''F#5:1 B4:1 D5:2|D5:1 B4:1 G4:2|G5:1 E5:1 B4:2|C#5:2 A#4:1 F#4:1|F#5:1 B4:1 D5:1 F#5:1|A5:1.5 F#5:.5 D5:2|E5:1 G5:1 B5:1 G5:1|F#5:3 -:1|
+B5:1 G5:1 D5:2|A5:1 F#5:1 D5:2|G5:1 E5:1 B4:2|D5:1 C#5:1 B4:2|D5:1 G5:1 B5:2|G5:1 E5:1 G5:2|F#5:1 E5:1 C#5:1 A#4:1|B4:3 -:1'''
+def nevel(): # spannend maar verlegen: hij is vooral bang
+    bpm = 108; b = 60 / bpm; m = Mix(16 * 4 * b, 4); t = 0
+    for i, bar in enumerate(bars(NEVEL_AKK)):
+        c, n = bar[0]; root, v = chord(c, 54); lo = root - 12 if root >= 50 else root; lo = lo if lo >= 38 else lo + 12
+        for p in v[:3]: m.add(strings(hz(p), 4 * b), t * b, .13, (p % 5 - 2) * .25, .5)
+        for k in range(8): m.add(pizz(hz([lo, v[0], v[1], v[2], lo + 12, v[2], v[1], v[0]][k]), 1), (t + k / 2) * b + hum(.004), (.36 if k % 4 == 0 else .19) * vel(), -.2 + (k % 3) * .2, .25)
+        for k in (1, 3): m.add(tok(520), (t + k) * b, .06, -.4, .3)
+        for k in range(4): m.add(shaker(.5, .03), (t + k + .5) * b, .07, .5, .12)
+        t += 4
+    for at, p, d in melody(NEVEL_MEL): m.add(clarinet(hz(p), d * b * .85), at * b + hum(.006), .24 * vel(.04), .1, .4); m.add(celesta(hz(p + 12), 1), at * b + hum(.006), .06, .4, .5)
+    return m.out()
+def finale(): # het lied van het bos, nu met iedereen samen
+    bpm = 100; b = 60 / bpm; m = Mix(16 * 4 * b); t = 0; akk = BOS_AKK.replace('A7sus|Gmaj7|F', 'A7|Gmaj7|F')
+    for i, bar in enumerate(bars(akk)):
+        for c, n in bar:
+            root, v = chord(c, 52); lo = root - 12 if root >= 50 else root; lo = lo if lo >= 38 else lo + 12
+            for p in v[:4]: m.add(strings(hz(p), n * b), t * b, .13, (p % 5 - 2) * .28, .6); m.add(strings(hz(p + 12), n * b), t * b, .09, (p % 3 - 1) * .3, .6)
+            for k in range(int(n)):
+                m.add(bass(hz(lo if k % 2 == 0 else (lo + 7 if lo + 7 < 54 else lo - 5)), .9 * b), (t + k) * b + hum(.004), .32, 0, .1)
+                for j, p in enumerate(v[:4]): m.add(guitar(hz(p), .4), (t + k + .5) * b + j * .008, .1 * vel(), -.4, .25)
+            up = v + [x + 12 for x in v]
+            for k in range(int(n * 4)): m.add(harp(hz(up[[0, 2, 4, 6, 7, 5, 3, 1][k % 8] % len(up)] + 12), 1), (t + k / 4) * b + hum(.006), .05 * vel(), .45, .4)
+            t += n
+        for k in range(8): m.add(shaker(1 if k % 2 else .5, .035), (i * 4 + k / 2) * b, .08, .5, .12)
+        for k in (0, 2.5): m.add(tok(420), (i * 4 + k) * b, .07, -.3, .25)
+        if i % 8 == 0: m.add(glock(hz(midi('D7')), 1), i * 4 * b, .1, .5, .8)
+    full = BOS_MEL.replace('-:4|-:4|', 'A4:.5 B4:.5 D5:1 F#5:1.5 A5:.5|B5:1 A5:.5 F#5:.5 D5:2|')
+    for at, p, d in melody(full): m.add(flute(hz(p), d * b * .95), at * b + hum(.006), .24 * vel(.04), .1, .45); m.add(clarinet(hz(p - 12), d * b * .95), at * b + hum(.006), .13, -.2, .4); m.add(glock(hz(p + 12), 1), at * b + hum(.004), .07 * vel(), .4, .5)
+    for at, p, d in melody(BOS_ECHO): m.add(celesta(hz(p), 1), at * b + hum(.006), .15 * vel(), -.4, .55)
+    return m.out()
+
 # ---------- natuur ----------
 def loopnoise(sec, lo, hi, seed): # ruis die precies rond is
     n = int(sec * SR); r = np.random.default_rng(seed); X = np.fft.rfft(r.standard_normal(n)); f = np.fft.rfftfreq(n, 1 / SR); X *= 1 / (1 + (f / hi) ** 4) * (f / lo) ** 2 / (1 + (f / lo) ** 2); y = np.fft.irfft(X, n); return y / np.abs(y).max()
@@ -392,7 +443,7 @@ def write_wav(path, x, sr=SR):
 def main():
     only = sys.argv[1:]; old = open(os.path.join(OUT, '..', 'js', 'audiodata.js')).read() if only else ''
     meta = {'loops': json.loads(re.search(r'LOOPS = (.*?);', old)[1]) if only else {}, 'fx': {}}; tmp = '/tmp/ww-muziek'; os.makedirs(tmp, exist_ok=True); PRE = .5
-    for name, fn, lufs, rate in (('bos', bos, -19, '112k'), ('blij', blij, -18, '112k'), ('dorp', dorp, -18.5, '112k'), ('wolk', wolk, -18.5, '112k'), ('speelgoed', speelgoed, -19, '112k'), ('feest', feest, -18, '112k'), ('blik', blikmars, -18.5, '112k'), ('zee', zee, -19, '112k'), ('zeefeest', zeefeest, -18, '112k'), ('berg', berg, -19, '112k'), ('bergfeest', bergfeest, -18, '112k'), ('wind', wind, -30, '64k'), ('vogels', vogels, -30, '64k'), ('water', water, -26, '64k')):
+    for name, fn, lufs, rate in (('bos', bos, -19, '112k'), ('blij', blij, -18, '112k'), ('dorp', dorp, -18.5, '112k'), ('wolk', wolk, -18.5, '112k'), ('speelgoed', speelgoed, -19, '112k'), ('feest', feest, -18, '112k'), ('blik', blikmars, -18.5, '112k'), ('zee', zee, -19, '112k'), ('zeefeest', zeefeest, -18, '112k'), ('berg', berg, -19, '112k'), ('bergfeest', bergfeest, -18, '112k'), ('wolken', wolken, -19, '112k'), ('nevel', nevel, -18.5, '112k'), ('finale', finale, -18, '112k'), ('wind', wind, -30, '64k'), ('vogels', vogels, -30, '64k'), ('water', water, -26, '64k')):
         if only and name not in only: continue
         y = fn(); y = np.stack([band(np.tile(c, 2), 32)[len(c):] for c in y]); wav = f'{tmp}/{name}.wav'; y /= np.abs(y).max() / .7; write_wav(wav, y)
         r = subprocess.run(['ffmpeg', '-hide_banner', '-i', wav, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr; I = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1])

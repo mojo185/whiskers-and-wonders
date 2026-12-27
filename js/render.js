@@ -7,7 +7,8 @@ import { loadArt, glyphSprite } from './art.js';
 import { valleyBack, valleyWorld, valleyFront } from './render-vallei.js';
 import { zeeBack, zeeWorld, zeeFront, zeeLights } from './render-zee.js';
 import { bergBack, bergWorld, bergFront, bergLights } from './render-berg.js';
-const AREA = { vallei: [valleyBack, valleyWorld, valleyFront], zee: [zeeBack, zeeWorld, zeeFront, zeeLights, 0.8], berg: [bergBack, bergWorld, bergFront, bergLights, 0.75] };
+import { wolkBack, wolkWorld, wolkFront } from './render-wolk.js';
+const AREA = { wolk: [wolkBack, wolkWorld, wolkFront, null, 0.8], vallei: [valleyBack, valleyWorld, valleyFront], zee: [zeeBack, zeeWorld, zeeFront, zeeLights, 0.8], berg: [bergBack, bergWorld, bergFront, bergLights, 0.75] };
 
 export const VIEW_H = 540;
 const TOUCH = matchMedia('(pointer:coarse)').matches;
@@ -219,7 +220,7 @@ export function render(state, w, settings) {
   if (player.glide > 0.02) { const u = player.glide; put(A.parasol, player.x + player.face * 6, player.y - 66, { k: 0.5 + 0.5 * u, kx: 0.3 + 0.7 * u, rot: Math.sin(t * 2.4) * 0.07 + player.vx * 0.0004, flip: player.face }); }
   if (player.wing > 0) { const u = Math.min(1, player.wing * 4), fl = 0.4 + 0.6 * Math.abs(Math.sin(t * 24)), bx = player.x - player.face * 7, by = player.y - 40; light(bx, by, 130, [1, 0.6, 0.9], u * 0.6, 0.2); for (const [e, k] of [[-1, 4.6], [1, 4]]) put(A.wing, bx, by, { k: k * u, kx: k * u * fl, flip: e * player.face, rot: e * player.face * -0.35, a: u }); }
   if (Math.abs(player.vx) > 8 || (!player.ground && !sea) || Math.abs(player.vy) > 30 || still > t) still = t;
-  figure('hero', player.x, player.y + 1 + player.off - (state.slide === 1 ? 7 : 0), (c, x, y) => drawAnimal(c, s.animal, x, y, t, { climb: player.climb ? (Math.abs(player.vy) > 20 ? 2 : 1) : 0, sled: state.slide === 1, oor: s.oorOn, run: player.ground && !sea && state.slide !== 1 ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground && !sea && !player.climb, vy: sea ? 0 : player.vy, face: player.face, crown: s.crownOn, hat: s.hatOn, glide: player.glide > 0.3, bril: s.brilOn, swim: sea ? { tilt: player.tilt, rise: player.rise, kick: state.kick } : null, squash: player.squash, happy: state.cheer > 0, idle: t - still }));
+  figure('hero', player.x, player.y + 1 + player.off - (state.slide === 1 ? 7 : 0), (c, x, y) => drawAnimal(c, s.animal, x, y, t, { climb: player.climb ? (Math.abs(player.vy) > 20 ? 2 : 1) : 0, sled: state.slide === 1, oor: s.oorOn, cape: s.capeOn, run: player.ground && !sea && state.slide !== 1 ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground && !sea && !player.climb, vy: sea ? 0 : player.vy, face: player.face, crown: s.crownOn, hat: s.hatOn, glide: player.glide > 0.3, bril: s.brilOn, swim: sea ? { tilt: player.tilt, rise: player.rise, kick: state.kick } : null, squash: player.squash, happy: state.cheer > 0, idle: t - still }));
   G.setKeep(0);
   if (own) own[2](e);
   else if (state.cover > 0.02) for (let i = 0; i < 9; i++) put(A['cover' + i % 2], 680 + i * 24 + rnd(i) * 10, 78 + rnd(i + 30) * 62, { a: state.cover, k: 0.9 + rnd(i) * 0.3, sway: wind(i, 3), flip: i % 2 ? 1 : -1 });

@@ -73,6 +73,8 @@ export const VOICES = {
   blik: { f: 175, speed: 0.12, size: 0.95, vib: 1, tune: [0, 0, 7, 0, 5, 5, 7, 0], warm: 1800 },   // tiktak
   schild: { f: 208, speed: 0.17, size: 0.98, vib: 4, tune: [0, 2, 4, 2, 0, 5, 4, 0], warm: 1400 },   // rustige schildpad
   mama: { f: 330, speed: 0.13, size: 1.12, vib: 6, tune: [0, 4, 5, 7, 5, 4, 2, 0], warm: 2000 },
+  wol: { f: 311, speed: 0.14, size: 1.1, vib: 12, tune: [0, 2, 4, 5, 4, 2, 5, 0], warm: 1800 },
+  nevel: { f: 415, speed: 0.15, size: 1.26, vib: 8, tune: [0, 3, 5, 3, 7, 5, 3, 0], warm: 2000 },   // klein en verlegen
   mo: { f: 277, speed: 0.12, size: 1.08, vib: 4, tune: [0, 4, 2, 5, 7, 4, 2, 0], warm: 1700 },
   pip: { f: 370, speed: 0.13, size: 1.16, vib: 5, tune: [0, 2, 5, 4, 7, 5, 2, 0], warm: 2100 },
   yeti: { f: 185, speed: 0.15, size: 0.9, vib: 6, tune: [0, 5, 4, 7, 5, 9, 4, 0], warm: 1300 },   // grote zachte brombeer
