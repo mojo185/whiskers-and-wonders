@@ -175,13 +175,14 @@ function paint(n) {
   const [w, h, ax, ay, s, f, o] = D[n], cv = document.createElement('canvas'); cv.width = Math.ceil(w * s); cv.height = Math.ceil(h * s);
   const c = cv.getContext('2d'); c.scale(s, s); c.translate(ax, ay); seed = 1; for (const ch of n) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483646 + 1; f(c);
   if (!/^(glow|flare|beam|mist|sun|v?sky|z|bel|petal|sym_|note_|warn|spark|cloth|face|heart$)/.test(n)) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(255,238,228,.06)'; c.fillRect(-ax, -ay, w, h); }
-  const b = !o && !/^(v?sky|zlucht)$/.test(n) ? trim(cv) : null; if (!b) return { cv, box: [0, 0, cv.width, cv.height], w, h, ax, ay, o };
+  const b = !o && !/^([vb]?sky|zlucht)$/.test(n) ? trim(cv) : null; if (!b) return { cv, box: [0, 0, cv.width, cv.height], w, h, ax, ay, o };
   return { cv, box: b, w: b[2] / s, h: b[3] / s, ax: ax - b[0] / s, ay: ay - b[1] / s, o };
 }
 export async function loadArt(G, onProgress, area = 'bos') {
   if (area === 'vallei') await import('./art-vallei.js');
   if (area === 'zee') await import('./art-zee.js');
-  const A = {}, names = Object.keys(D).filter((n) => D[n][7] === area || BASIS.test(n)), small = []; let last = performance.now();
+  if (area === 'berg') await import('./art-berg.js');
+  const A = {}, names = Object.keys(D).filter((n) => D[n][7] === area || (area === 'berg' && n === 'walvis') || BASIS.test(n)), small = []; let last = performance.now();
   for (let i = 0; i < names.length; i++) {
     const p = paint(names[i]), [bx, by, bw, bh] = p.box, s = A[names[i]] = { t: null, w: p.w, h: p.h, ax: p.ax, ay: p.ay, uv: [0, 0, 1, 1] };
     if (!p.o && bw <= 330 && bh <= 330 && !/^(v?sky|zlucht)$/.test(names[i])) small.push({ s, p });

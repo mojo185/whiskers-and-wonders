@@ -6,6 +6,8 @@ import { createGL } from './gl.js';
 import { loadArt, glyphSprite } from './art.js';
 import { valleyBack, valleyWorld, valleyFront } from './render-vallei.js';
 import { zeeBack, zeeWorld, zeeFront, zeeLights } from './render-zee.js';
+import { bergBack, bergWorld, bergFront, bergLights } from './render-berg.js';
+const AREA = { vallei: [valleyBack, valleyWorld, valleyFront], zee: [zeeBack, zeeWorld, zeeFront, zeeLights, 0.8], berg: [bergBack, bergWorld, bergFront, bergLights, 0.75] };
 
 export const VIEW_H = 540;
 const TOUCH = matchMedia('(pointer:coarse)').matches;
@@ -84,9 +86,9 @@ export function render(state, w, settings) {
   const base = [2 * z / w, -2 * z / H, 2 * (fxp - fxp * z) / w - 1, 2 * (VIEW_H - fy + fy * z + lift) / H - 1];
   G.begin(base, [0.8, 0.91, 0.93]); vx0 = 0; vx1 = w;
   // kleurgolf vanuit de Hartboom
-  const sea = state.area === 'zee', valley = state.area !== 'bos', tr = valley ? state.wavePt : LEVEL.tree, full = bloom >= 1 ? 1 : 0, waveW = bloom > 0 && !full ? Math.pow(bloom, 1.5) * 2300 : 0;
+  const own = AREA[state.area], sea = state.area === 'zee', valley = state.area !== 'bos', tr = valley ? state.wavePt : LEVEL.tree, full = bloom >= 1 ? 1 : 0, waveW = bloom > 0 && !full ? Math.pow(bloom, 1.5) * 2300 : 0;
   const heroR = valley ? state.glow() : 105 + s.sparks.length * 9 + (s.bridge ? 25 : 0) + (s.seed ? 40 : 0) + (s.cloud ? 120 : state.cloud.hits * 45);
-  const alive = (x, y) => (full ? 1 : Math.max(waveW ? smooth(-40, 140, waveW - Math.hypot(x - tr.x, y - 330)) : 0, smooth(heroR + 40, heroR * 0.45, Math.hypot(x - player.x, y - player.y))));
+  const alive = (x, y) => (full ? 1 : Math.max(waveW ? smooth(-40, 140, waveW - Math.hypot(x - tr.x, y - (valley ? tr.y : 330))) : 0, smooth(heroR + 40, heroR * 0.45, Math.hypot(x - player.x, y - player.y))));
   const gold = [1, 0.86, 0.5], wind = (i, k = 1) => (Math.sin(t * 0.9 + i * 1.7) + Math.sin(t * 2.1 + i) * 0.35) * k;
 
   const sx = w * SUN[0], Y = (f) => -camY * f, sy = SUN[1] + Y(0.03), seen = (a, b) => b > vx0 && a < vx1;
@@ -95,7 +97,7 @@ export function render(state, w, settings) {
     state.level.sparks.forEach(([x, y0], i) => { if (state.prog.sparks.includes(i) || x < vx0 - 60 || x > vx1 + 60) return; const y = y0 + Math.sin(t * 2 + i) * 4; light(x, y, 46 + Math.sin(t * 3 + i) * 5, [1, 0.8, 0.34], 0.62, 0.3); put(A.flare, x, y, { k: 0.62 + 0.12 * Math.sin(t * 4 + i), rot: t * 0.5 + i, tint: [1, 0.94, 0.7], a: 0.8, solid: 0 }); put(A.spark, x, y, { kx: Math.cos(t * 1.8 + i) * 0.35 + 0.65, k: 1 }); for (let j = 0; j < 3; j++) { const a = t * 1.6 + j * 2.09 + i; light(x + Math.cos(a) * 19, y + Math.sin(a) * 8, 5, [1, 0.95, 0.7], 0.9); } });
   }
   // --- lucht en verte ---
-  if (sea) zeeBack(e); else if (valley) valleyBack(e); else {
+  if (own) own[0](e); else {
   let sk = A.sky; G.quad(sk.t, [0, top, w, top, w, VIEW_H, 0, VIEW_H], FULL, 1, 1, 1, 1, 0, 0, 1);
   put(A.sun, sx, sy, { k: 1.3, a: 0.62, solid: 0.4 }); put(A.sun, sx, sy, { k: 0.5, a: 0.9, solid: 0.7 });
   for (let i = 0; i < 6; i++) { const span = w + 500, x = ((i * 330 + t * (3 + i % 3) - cam * 0.03) % span + span) % span - 250; put(A['cloud' + i % 2], x, 60 + rnd(i) * 150 + Y(0.05) + Math.min(0, top) * 0.3, { k: 0.7 + rnd(i + 5) * 0.7, a: 0.85 }); }
@@ -118,7 +120,7 @@ export function render(state, w, settings) {
   }
   // --- de wereld zelf ---
   const wv = [base[0], base[1], base[2] - cam * base[0], base[3] - camY * base[1]]; G.setView(wv); vx0 = cam; vx1 = cam + w;
-  if (sea) zeeWorld(e); else if (valley) valleyWorld(e); else {
+  if (own) own[1](e); else {
   if (vx1 > 1700 && vx0 < 2560) { // dorpsleven: schoorstenen, hekjes en was aan de lijn
     LEVEL.houses.forEach((x, i) => put(A.chimney, x + 40, i === 1 ? 276 : 262, { rot: 0.06 }));
     for (const x of [1888, 2068, 2310]) put(A.fence, x, 434);
@@ -217,9 +219,9 @@ export function render(state, w, settings) {
   if (player.glide > 0.02) { const u = player.glide; put(A.parasol, player.x + player.face * 6, player.y - 66, { k: 0.5 + 0.5 * u, kx: 0.3 + 0.7 * u, rot: Math.sin(t * 2.4) * 0.07 + player.vx * 0.0004, flip: player.face }); }
   if (player.wing > 0) { const u = Math.min(1, player.wing * 4), fl = 0.4 + 0.6 * Math.abs(Math.sin(t * 24)), bx = player.x - player.face * 7, by = player.y - 40; light(bx, by, 130, [1, 0.6, 0.9], u * 0.6, 0.2); for (const [e, k] of [[-1, 4.6], [1, 4]]) put(A.wing, bx, by, { k: k * u, kx: k * u * fl, flip: e * player.face, rot: e * player.face * -0.35, a: u }); }
   if (Math.abs(player.vx) > 8 || (!player.ground && !sea) || Math.abs(player.vy) > 30 || still > t) still = t;
-  figure('hero', player.x, player.y + 1 + player.off, (c, x, y) => drawAnimal(c, s.animal, x, y, t, { run: player.ground && !sea ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground && !sea, vy: sea ? 0 : player.vy, face: player.face, crown: s.crownOn, hat: s.hatOn, glide: player.glide > 0.3, bril: s.brilOn, swim: sea ? { tilt: player.tilt, rise: player.rise, kick: state.kick } : null, squash: player.squash, happy: state.cheer > 0, idle: t - still }));
+  figure('hero', player.x, player.y + 1 + player.off - (state.slide === 1 ? 7 : 0), (c, x, y) => drawAnimal(c, s.animal, x, y, t, { climb: player.climb ? (Math.abs(player.vy) > 20 ? 2 : 1) : 0, sled: state.slide === 1, oor: s.oorOn, run: player.ground && !sea && state.slide !== 1 ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground && !sea && !player.climb, vy: sea ? 0 : player.vy, face: player.face, crown: s.crownOn, hat: s.hatOn, glide: player.glide > 0.3, bril: s.brilOn, swim: sea ? { tilt: player.tilt, rise: player.rise, kick: state.kick } : null, squash: player.squash, happy: state.cheer > 0, idle: t - still }));
   G.setKeep(0);
-  if (sea) zeeFront(e); else if (valley) valleyFront(e);
+  if (own) own[2](e);
   else if (state.cover > 0.02) for (let i = 0; i < 9; i++) put(A['cover' + i % 2], 680 + i * 24 + rnd(i) * 10, 78 + rnd(i + 30) * 62, { a: state.cover, k: 0.9 + rnd(i) * 0.3, sway: wind(i, 3), flip: i % 2 ? 1 : -1 });
   G.setKeep(1);
   for (const p of fx) { const a = Math.max(0, Math.min(1, p.life * 2)), c = rgb(p.color); if (p.bubble) put(A.bel, p.x, p.y, { k: p.r / 15, a }); else if (p.soft) put(A.glow, p.x, p.y, { k: p.r / 30, tint: c, a: a * 0.35, solid: 0.8 }); else { light(p.x, p.y, p.r * 3.6, c, a, 0.3); put(A.flare, p.x, p.y, { k: p.r * 0.09, tint: WHITE, a: a * 0.9, solid: 0 }); } }
@@ -239,6 +241,6 @@ export function render(state, w, settings) {
   G.setView(base); vx0 = 0; vx1 = w;
   if (!low) { each(cam, w, 1.55, 250, (x, i) => light(x, 380 + rnd(i) * 150 + Math.sin(t + i) * 20, 15 + rnd(i + 2) * 17, i % 2 ? [1, 0.85, 0.5] : [0.6, 1, 0.85], 0.13 + 0.1 * Math.sin(t * 1.3 + i), 0.2)); }
 
-  const hs = [U(player.x - cam), V(hy - camY)], ws = [U(tr.x - cam), V(330 - camY)], asp = w / H;
-  G.finish({ rich: sea ? 0.8 : valley ? 1 : 0, dark: sea ? state.dark : 0, lights: sea ? zeeLights(e, U, V, z / H) : null, fx: !low, sun: [U(sx), V(sy)], hero: hs, wave: ws, heroR: player.x < -100 ? 0 : heroR * z / H, waveR: waveW * z / H, full, t, asp });
+  const hs = [U(player.x - cam), V(hy - camY)], ws = [U(tr.x - cam), V((valley ? tr.y : 330) - camY)], asp = w / H;
+  G.finish({ rich: own ? own[4] ?? 1 : 0, dark: state.dark || 0, lights: own?.[3] ? own[3](e, U, V, z / H) : null, fx: !low, sun: [U(sx), V(sy)], hero: hs, wave: ws, heroR: player.x < -100 ? 0 : heroR * z / H, waveR: waveW * z / H, full, t, asp });
 }

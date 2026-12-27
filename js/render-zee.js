@@ -62,6 +62,7 @@ export function zeeWorld(e) {
     if (!q.inkt) put(A.parel, k.x + 4, k.y + 74, { k: 0.62, tint: [0.72, 0.7, 0.84] });
   }
   for (const b of state.bells) put(A.inktbel, b.x, b.y, { k: 0.95 + Math.sin(t * 9 + b.x) * 0.05, a: Math.min(1, b.life * 2) });
+  if (q.restored && bloom > 0.3 && vis(...Z.whale, 320)) { light(...Z.whale, 190, [0.8, 0.95, 1], 0.4); put(A.walvis, Z.whale[0], Z.whale[1] + Math.sin(t * 0.9) * 10, { k: 0.78, rot: Math.sin(t * 0.7) * 0.03 }); }
   e.sparks();
   if (s.licht) { const x = player.x - player.face * 40 + Math.cos(t * 1.4) * 6, y = player.y - 72 + Math.sin(t * 1.9) * 7, p = 1 + Math.sin(t * 3) * 0.1; light(x, y, 70, [1, 0.88, 0.55], 0.6); put(A.kwal2, x, y, { kx: 0.4 * p, ky: 0.4 / p }); }
   if (q.pearl && !q.restored) { const x = player.x + player.face * 34, y = player.y - 30 + Math.sin(t * 2) * 4; light(x, y, 56, [1, 0.95, 1], 0.8); put(A.parel, x, y, { k: 0.45 }); }

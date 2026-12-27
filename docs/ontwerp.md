@@ -45,11 +45,23 @@ Heenreis: de duikboot in de badkuip rechts van de Speeldoos, zodra die weer spee
 5. Inktje de octopus: zijn bellen worden eerst met stippen aangekondigd; drie keer kietelen en hij wordt een vriend.
 6. De Maanparel terug in de oester brengt de kleur terug. Geheim: de duikbril in het scheepswrak.
 
+## Kristalbergen (vierde gebied)
+
+Heenreis: de walvis in de Onderwaterwereld, zodra de Maanparel straalt, of via Pauze > Reizen.
+
+1. **Glijden:** op een ijsbaan gaat je diertje vanzelf op de slee; één sprong over het gat. Teruglopen tegen de helling op kan altijd. Na een val sta je weer bovenaan.
+2. **Klimwantjes (nieuwe vaardigheid):** tegen een muur met kristalgrepen duwen is omhoog, loslaten is blijven hangen, wegduwen is loslaten.
+3. **Lichtpuzzel:** elk draaikristal schiet het licht weg in de richting van zijn punt (vier standen). Eerst één kristal, dan vier op twee hoogtes. Na 45 s licht het juiste kristal op. Licht smelt de ijsdeuren.
+4. **Toren:** planken, een zwevend kristal en een klimpilaar. Ben je eenmaal boven, dan rijdt de kabelbaan.
+5. **Yoep de yeti:** een sneeuwballengevecht, geen strijd. Een roze cirkel toont waar zijn bal valt; pak zelf een bal (✋) en gooi (✋). Drie keer raak. Na vier keer geraakt worden gooit hij trager.
+6. De Noordster terug op de top brengt het noorderlicht. Geheim: drie pinguïnkuikens op hoge plekjes geven oorwarmers.
+
 ## Gebieden toevoegen
 `js/kern.js` bevat alles wat elk gebied deelt (beweging, zweven, deeltjes, camera). Een gebied bestaat uit: spelregels en leveldata (`vallei.js`), beelden (`art-vallei.js`, pas geladen bij het reizen) en opbouw (`render-vallei.js`). Bij het reizen worden de beelden van het vorige gebied uit het geheugen verwijderd.
 
 ## Muziek en geluid
 - `tools/muziek.py` componeert en rendert alles (noten en instrumenten staan in dat bestand); daarna staan de bestanden in `audio/` en de tijden in `js/audiodata.js`.
+- `python3 tools/muziek.py naam` maakt alleen dat stuk opnieuw.
 - Vier thema's: bos (rustig), dorp (huppelend), Mopperwolk (sluipend), hersteld bos (zelfde melodie als het bos, vrolijk). Overvloeien per plek, zachter tijdens gesprekken en menu's.
 - Natuur: wind, vogels (meer na het herstel) en water dat luider wordt als je dichtbij komt. Regelbaar met *Geluiden*.
 - Hoogstens een muziekthema blijft in het geheugen. Bij nieuwe geluiden: verhoog `CACHE` in sw.js.
@@ -62,6 +74,7 @@ Heenreis: de duikboot in de badkuip rechts van de Speeldoos, zodra die weer spee
 | js/world.js | het Fluisterbos: interacties, puzzels, voortgang |
 | js/vallei.js, art-vallei.js, render-vallei.js | de Speelgoedvallei |
 | js/zee.js, art-zee.js, render-zee.js, characters-zee.js | de Onderwaterwereld |
+| js/berg.js, art-berg.js, render-berg.js, characters-berg.js | de Kristalbergen |
 | js/render.js | beeldopbouw in lagen, camera, wat waar staat |
 | js/gl.js | WebGL2: sprites, spiegelend water, gloed, zonnestralen, kleurgolf |
 | js/art.js | schildert alle decorstukken bij het opstarten |

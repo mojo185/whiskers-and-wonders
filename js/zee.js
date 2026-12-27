@@ -22,7 +22,7 @@ export const ZEE = {
   light: { x: 2700, y: 380 }, veil: { x: 3225, y: -700, w: 30, h: 960 },
   dark: [3300, 4400], lamps: [[3480, 930], [3840, 200], [4190, 930]], gate2: 4345,
   wreck: { x: 1690, y: 1168 }, puffs: [{ x: 1080, y: 330 }, { x: 2800, y: 960 }],
-  inkt: { x: 4900, y: 700, from: 4480 }, clam: { x: 5380, y: 1168 },
+  inkt: { x: 4900, y: 700, from: 4480 }, clam: { x: 5380, y: 1168 }, whale: [4800, 620],
 };
 const Z = ZEE;
 const TALK = {
@@ -137,6 +137,7 @@ export function createZee(save, hooks) {
       ...(save.licht ? Z.lamps.map((l, i) => i).filter((i) => !q.lamps[i]).map((i) => at(...Z.lamps[i], '💡', () => wake(i), 85, 100)) : []),
       ...state.puffs.map((b, i) => [b, i]).filter(([b]) => b.mode === 'tired').map(([b, i]) => at(b.x, b.y, '✋', () => tickle(b, i), 90, 90)),
       ...(k.mode === 'tired' && k.time > 0.4 ? [at(k.x, k.y, '✋', hitInkt, 140, 150)] : k.mode === 'friend' ? [at(k.x, k.y, '💬', () => talk('inkt'), 90, 110)] : []),
+      ...(q.restored ? [at(...Z.whale, '🐋', () => hooks.travel('berg'), 170, 120)] : []),
       ...(q.pearl && !q.restored ? [at(Z.clam.x, Z.clam.y - 90, '🌙', restore, 110, 130)] : []),
     ];
   }

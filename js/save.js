@@ -1,5 +1,5 @@
 // Lokale, versieerbare opslag. Eerst een reservekopie, dan pas het echte vak.
-const VERSION = 5;
+const VERSION = 6;
 const key = (i) => `ww.slot.${i}`;
 const memory = {};
 
@@ -12,14 +12,15 @@ function set(k, v) {
 
 const newValley = () => ({ checkpoint: 0, sparks: [], lapje: false, gears: [0, 0, 0], gate: false, kevers: [], tracks: false, blik: false, key: false, restored: false });
 const newSea = () => ({ checkpoint: 0, sparks: [], schild: false, babies: [], gate: false, wheels: [0, 0], lamps: [0, 0, 0], puffs: [], inkt: false, pearl: false, restored: false });
+const newPeak = () => ({ checkpoint: 0, sparks: [], mo: false, kuikens: [], pop: false, deur1: false, deur2: false, gondel: false, yeti: false, ster: false, restored: false });
 export function newSave(animal) {
   return { version: VERSION, animal, checkpoint: 0, talkedOwl: false, bridge: false, seed: false,
     restored: false, wings: false, shadeFriend: false, mirrors: false, mill: false, plush: 0, trail: false, trailOn: false, cloud: false, crownFound: false, crownOn: false, sparks: [], area: 'bos', glide: false, hat: false, hatOn: false,
-    vallei: newValley(), licht: false, bril: false, brilOn: false, zee: newSea() };
+    vallei: newValley(), licht: false, bril: false, brilOn: false, zee: newSea(), klim: false, oor: false, oorOn: false, berg: newPeak() };
 }
 function migrate(d) {
   if (!d || typeof d !== 'object' || !d.animal) return null;
-  const s = { ...newSave(d.animal), ...d, version: VERSION, vallei: { ...newValley(), ...d.vallei }, zee: { ...newSea(), ...d.zee } };
+  const s = { ...newSave(d.animal), ...d, version: VERSION, vallei: { ...newValley(), ...d.vallei }, zee: { ...newSea(), ...d.zee }, berg: { ...newPeak(), ...d.berg } };
   // versie 1 kende de oefenmuur niet: wie er al voorbij was, krijgt de vleugels mee
   if ((d.version || 1) < 2 && (d.checkpoint === 5 || d.restored)) s.wings = true;
   // versie 2 kende de puzzels en de Mopperwolk niet: wie er voorbij was, vindt ze opgelost

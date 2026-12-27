@@ -50,7 +50,7 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
     if (p.vy >= 0) {
       let hit = null;
       for (const s of state.steps) if (p.x + EDGE > s.x && p.x - EDGE < s.x + s.w && before <= s.y + STEP && p.y >= s.y && (!hit || s.y < hit.y)) hit = s;
-      if (hit) { if (p.y - hit.y > 3 && before > hit.y) p.off = Math.min(STEP, before - hit.y); p.y = hit.y; p.vy = 0; p.ground = true; p.on = hit; if (hit.h > 100) state.safeX = Math.max(hit.x + 40, Math.min(hit.x + hit.w - 40, p.x)); }
+      if (hit) { if (p.y - hit.y > 3 && before > hit.y) p.off = Math.min(STEP, before - hit.y); p.y = hit.y; p.vy = 0; p.ground = true; p.on = hit; if (hit.h > 100) { state.safeX = Math.max(hit.x + 40, Math.min(hit.x + hit.w - 40, p.x)); state.safeY = hit.y; } }
     }
     else for (const s of state.land) if (p.x + HALF > s.x && p.x - HALF < s.x + s.w && before - HEIGHT >= s.y + s.h - 8 && p.y - HEIGHT < s.y + s.h) { p.y = s.y + s.h + HEIGHT; p.vy = 0; } // hoofd tegen het plafond
     if (!p.ground) p.on = null;
@@ -60,7 +60,7 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
     p.squash = Math.max(0, p.squash - dt);
     if (p.y > 540) { // gevallen: meteen terug op de kant waar je sprong, niets kwijt
       sfx(fall[0]); burst(p.x, 465, fall[1], 16);
-      p.x = state.safeX ?? level.checkpoints[prog.checkpoint]; p.y = 430; p.off = 0; p.vx = p.vy = 0; p.ground = true;
+      p.x = state.safeX ?? level.checkpoints[prog.checkpoint]; p.y = state.safeY ?? 430; p.off = 0; p.vx = p.vy = 0; p.ground = true;
     }
     if (p.ground && p.y === 430) level.checkpoints.forEach((cx, i) => { if (i !== prog.checkpoint && Math.abs(p.x - cx) < 40) { prog.checkpoint = i; persist(); } });
   }
@@ -81,7 +81,7 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
   // tijdens een gesprek: netjes naast elkaar staan en de camera komt dichterbij
   state.partners = () => [];
   state.idle = (dt, viewW, lift = 0) => {
-    state.t += dt; state.target = state.tip = null; if (state.swim) lift = Math.max(0, (state.player.y - (state.camY || 0) - 450) * 1.32 + 200); // in zee: diertje altijd boven het tekstvak, nooit uit beeld
+    state.t += dt; state.target = state.tip = null; if (state.swim || state.hoog) lift = Math.max(0, (state.player.y - (state.camY || 0) - 450) * 1.32 + 200); // in zee: diertje altijd boven het tekstvak, nooit uit beeld
     state.lift += (lift - state.lift) * Math.min(1, dt * 4); state.zoom += (1.32 - state.zoom) * Math.min(1, dt * 3);
     const n = state.partners().find((o) => Math.abs(o.x - p.x) < 75);
     if (n && p.ground) { const side = p.x <= n.x ? -1 : 1, d = n.x + side * 66 - p.x; p.vx = Math.abs(d) > 3 ? Math.sign(d) * 110 : 0; p.x += Math.abs(d) > 3 ? p.vx * dt : 0; p.face = p.vx ? Math.sign(p.vx) : -side; } else p.vx = 0;

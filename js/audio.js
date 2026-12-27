@@ -73,6 +73,9 @@ export const VOICES = {
   blik: { f: 175, speed: 0.12, size: 0.95, vib: 1, tune: [0, 0, 7, 0, 5, 5, 7, 0], warm: 1800 },   // tiktak
   schild: { f: 208, speed: 0.17, size: 0.98, vib: 4, tune: [0, 2, 4, 2, 0, 5, 4, 0], warm: 1400 },   // rustige schildpad
   mama: { f: 330, speed: 0.13, size: 1.12, vib: 6, tune: [0, 4, 5, 7, 5, 4, 2, 0], warm: 2000 },
+  mo: { f: 277, speed: 0.12, size: 1.08, vib: 4, tune: [0, 4, 2, 5, 7, 4, 2, 0], warm: 1700 },
+  pip: { f: 370, speed: 0.13, size: 1.16, vib: 5, tune: [0, 2, 5, 4, 7, 5, 2, 0], warm: 2100 },
+  yeti: { f: 185, speed: 0.15, size: 0.9, vib: 6, tune: [0, 5, 4, 7, 5, 9, 4, 0], warm: 1300 },   // grote zachte brombeer
   inkt: { f: 294, speed: 0.12, size: 1.1, vib: 9, tune: [0, 5, 3, 7, 5, 3, 0, 2], warm: 1900 },   // verlegen octopus
 };
 export function syllables(text) { return text.toLowerCase().split(/\s+/).filter(Boolean).flatMap((w) => { const v = (w.match(/[aeiouy]+/g) || ['e']).map((x) => (x[0] === 'y' ? 'i' : x[0])); return [...v.map((x, i) => ({ v: x, first: i === 0 })), { rest: /[.!?,]/.test(w) ? 2.2 : 0.35 }]; }); }
