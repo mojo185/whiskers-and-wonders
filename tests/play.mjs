@@ -74,9 +74,9 @@ await walk(930, [690]);
 
 // geheim: paddenstoelen omhoog
 await walk(930); await hop('ArrowRight', 260);
-let s = await st(p); check(s.y === 345, `op eerste paddenstoel (y=${s.y})`);
-await hop('ArrowRight', 420); s = await st(p); check(s.y === 265, `op tweede paddenstoel (y=${s.y})`);
-await hop('ArrowLeft', 430); s = await st(p); check(s.y === 185, `op tak (y=${s.y})`);
+let s = await st(p); check(s.y === 350, `op eerste paddenstoel (y=${s.y})`);
+await hop('ArrowRight', 420); s = await st(p); check(s.y === 270, `op tweede paddenstoel (y=${s.y})`);
+await hop('ArrowLeft', 430); s = await st(p); check(s.y === 190, `op tak (y=${s.y})`);
 await hop('ArrowLeft', 560); await walk(750); s = await st(p); check(s.crownFound, `geheim gevonden (x=${Math.round(s.x)} y=${s.y})`);
 await shot('4-geheim');
 await walk(1400);
@@ -101,7 +101,7 @@ await walk(3090); s = await st(p); check(!s.wings, 'nog geen vleugels voor de wi
 await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(150);
 s = await st(p); check(s.wings && s.dialog, 'windbloem geeft vleugels met uitleg'); await closeDialog();
 await walk(3335); await hop('ArrowRight', 400); s = await st(p); check(s.y === 430 && s.x < 3360, `gewone sprong komt niet over de muur (x=${Math.round(s.x)})`);
-await dbl('ArrowRight', 380); s = await st(p); check(s.y === 260, `dubbele sprong komt op de muur (y=${s.y})`);
+await dbl('ArrowRight', 380); s = await st(p); check(s.y === 235, `dubbele sprong komt op de muur (y=${s.y})`);
 await walk(3560); await p.waitForTimeout(400); await walk(3602); await dbl('ArrowRight', 700); s = await st(p); check(s.x > 3870 && s.y === 430, `over de brede vijver (x=${Math.round(s.x)})`);
 // schaduwbolletje
 const sh = () => p.evaluate(() => { const b = window.__ww.world.shade; return { x: b.x, mode: b.mode, tickles: b.tickles, friend: b.friend, bumps: window.__ww.world.bumps }; });
@@ -134,13 +134,16 @@ await shot('7-einde');
 // hoge tak in het begingebied: alleen met vleugels
 await key('Enter'); await p.waitForTimeout(200);
 for (const wings of [false, true]) {
-  await p.evaluate((w) => { const o = window.__ww.world; o.s.wings = w; Object.assign(o.player, { x: 1195, y: 265, vx: 0, vy: 0, ground: true, air2: false }); }, wings);
+  await p.evaluate((w) => { const o = window.__ww.world; o.s.wings = w; Object.assign(o.player, { x: 1225, y: 270, vx: 0, vy: 0, ground: true, air2: false }); }, wings);
   await p.waitForTimeout(150); await dbl('ArrowRight', 330); s = await st(p);
-  check(wings ? s.y === 95 : s.y !== 95, `hoge tak ${wings ? 'met' : 'zonder'} vleugels (x=${Math.round(s.x)} y=${s.y})`);
+  check(wings ? s.y === 72 : s.y !== 72, `hoge tak ${wings ? 'met' : 'zonder'} vleugels (x=${Math.round(s.x)} y=${s.y})`);
 }
 // opgeslagen spellen van de vorige versie
 const oud = await p.evaluate(async () => { const m = await import('./js/save.js'); const put = (o) => { localStorage.setItem('ww.slot.2', JSON.stringify({ version: 1, animal: 'fox', sparks: [0, 11], ...o })); return m.load(2); }; const a = put({ checkpoint: 5 }), b = put({ checkpoint: 2 }); m.erase(2); return a.wings === true && b.wings === false && a.sparks.length === 2; });
 check(oud, 'oude opgeslagen spellen worden goed omgezet');
+// stemmen: hoorbaar, zacht genoeg en geen vervorming
+const stem = await p.evaluate(async () => { const { babble } = await import('./js/audio.js'); const o = {}; for (const id of ['owl', 'hog', 'shade']) { const ac = new OfflineAudioContext(1, 44100 * 6, 44100), end = babble(ac, ac.destination, 'De brug is weg... De toverpaddenstoelen kunnen hem laten groeien.', id, 0.05), d = (await ac.startRendering()).getChannelData(0); let pk = 0, e = 0; for (const v of d) { pk = Math.max(pk, Math.abs(v)); e += v * v; } o[id] = { sec: +end.toFixed(1), piek: +pk.toFixed(2), rms: +Math.sqrt(e / (end * 44100)).toFixed(3) }; } return o; });
+check(Object.values(stem).every((v) => v.piek < 1 && v.piek > 0.1 && v.rms > 0.03), `stemmen ${JSON.stringify(stem)}`);
 const stepOk = await p.evaluate(async () => {
   const { footAt } = await import('./js/characters.js');
   for (let q = 0.1; q < 6.2; q += 0.1) { const [x0, y] = footAt(q, 1), [x1] = footAt(q + 0.01, 1); if (y < -0.5 && x1 <= x0) return false; if (y === 0 && q > 3.2 && x1 >= x0) return false; }

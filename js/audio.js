@@ -61,14 +61,43 @@ export function sfx(name, freq) {
   else if (name === 'win') notes([523, 659, 784, 659, 784, 1047, 1319], 0.18, 0.7);
   else if (name === 'ui') notes([660], 0, 0.08, 'sine');
 }
-export function speak(text) {
-  const s = window.speechSynthesis;
-  if (!s) return;
-  s.cancel();
-  if (!settings.voice || !settings.sfx) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'nl-NL'; u.rate = 0.92; u.pitch = 1.15; u.volume = settings.sfx / 10;
-  const v = s.getVoices().find((x) => x.lang.startsWith('nl'));
-  if (v) u.voice = v;
-  s.speak(u);
+// Fantasiestemmetjes: zachte lettergrepen op de klinkers van de zin, elk figuur een eigen klank.
+const VOWEL = { a: [760, 1250], e: [520, 1750], i: [360, 2100], o: [460, 880], u: [380, 1250] };
+export const VOICES = {
+  owl:   { f: 262, speed: 0.15,  size: 1.0,  vib: 5,  tune: [0, 2, 4, 2, 5, 4, 2, 0], warm: 1500 },   // warme oma
+  hog:   { f: 349, speed: 0.115, size: 1.16, vib: 3,  tune: [0, 4, 2, 5, 4, 7, 5, 2], warm: 2100 },   // vrolijk en vlug
+  shade: { f: 494, speed: 0.095, size: 1.34, vib: 10, tune: [0, 5, 7, 4, 9, 7, 5, 4], warm: 2600 },   // giebelig
+};
+export function syllables(text) { return text.toLowerCase().split(/\s+/).filter(Boolean).flatMap((w) => { const v = (w.match(/[aeiouy]+/g) || ['e']).map((x) => (x[0] === 'y' ? 'i' : x[0])); return [...v.map((x, i) => ({ v: x, first: i === 0 })), { rest: /[.!?,]/.test(w) ? 2.2 : 0.35 }]; }); }
+export function babble(ac, out, text, id, t0, vol = 1) {
+  const V = VOICES[id] || VOICES.owl, list = syllables(text), n = list.filter((s) => s.v).length; let t = t0, k = 0;
+  for (const s of list) {
+    if (s.rest) { t += V.speed * s.rest; continue; }
+    const last = k === n - 1, up = last && /\?/.test(text), dur = V.speed * (last ? 2.1 : 1.25), f = V.f * Math.pow(2, (last ? (up ? 7 : 0) : V.tune[k % V.tune.length]) / 12), F = VOWEL[s.v];
+    const g = ac.createGain(), soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = V.warm; soft.Q.value = 0.3;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * (s.first ? 0.5 : 0.4), t + 0.028); g.gain.setTargetAtTime(0, t + dur * 0.55, dur * 0.2);
+    const a = ac.createOscillator(), b = ac.createOscillator(), lfo = ac.createOscillator(), dep = ac.createGain();
+    a.type = 'sine'; b.type = 'triangle'; lfo.frequency.value = 5.5; dep.gain.value = V.vib; lfo.connect(dep); dep.connect(a.frequency); dep.connect(b.frequency);
+    for (const o of [a, b]) { o.frequency.setValueAtTime(f * 0.94, t); o.frequency.linearRampToValueAtTime(f, t + 0.045); o.frequency.linearRampToValueAtTime(f * (up ? 1.12 : 0.97), t + dur); }
+    const ga = ac.createGain(); ga.gain.value = 0.42; a.connect(ga); ga.connect(g);
+    F.forEach((hz, i) => { const p = ac.createBiquadFilter(), gp = ac.createGain(); p.type = 'bandpass'; p.frequency.value = hz * V.size; p.Q.value = 3; gp.gain.value = i ? 0.7 : 1.1; b.connect(p); p.connect(gp); gp.connect(g); });
+    g.connect(soft); soft.connect(out);
+    for (const o of [a, b, lfo]) { o.start(t); o.stop(t + dur * 1.9); }
+    t += dur * 0.92; k++;
+  }
+  return t;
+}
+let talkGain = null;
+export function hush() { window.speechSynthesis?.cancel(); if (talkGain) { const g = talkGain; talkGain = null; g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(() => g.disconnect(), 250); } }
+export function speak(text, id = 'owl') {
+  hush();
+  if (settings.stem === 'uit' || !settings.sfx) return;
+  if (settings.stem === 'toestel') return deviceVoice(text);
+  if (!ctx || ctx.state !== 'running') return;
+  talkGain = ctx.createGain(); talkGain.gain.value = 0.9; talkGain.connect(sfxGain); babble(ctx, talkGain, text, id, ctx.currentTime + 0.05);
+}
+function deviceVoice(text) {
+  const s = window.speechSynthesis; if (!s) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'nl-NL'; u.rate = 0.95; u.volume = settings.sfx / 10;
+  const v = s.getVoices().find((x) => x.lang.startsWith('nl')); if (v) u.voice = v; s.speak(u);
 }

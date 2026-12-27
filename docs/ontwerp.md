@@ -6,11 +6,13 @@
 - **Drie diertjes** (vosje, katje, konijntje) met dezelfde mogelijkheden.
 - **Beeldstijl:** geschilderd sprookjesbos. Vóór het herstel koel maanlicht; het diertje draagt een kring van kleur mee die groeit met elk lichtje. Bij de Hartboom rolt de kleur als een golf over het hele beeld.
 - Vereist WebGL2 (iOS 15+, gangbare Android-browsers). De resolutie zakt vanzelf als het toestel het niet bijhoudt; *Zuinige beelden* zet gloed en mist uit.
-- Beelden en geluid worden door de code gemaakt. Voorlezen gebruikt de stem van het toestel (of die offline werkt verschilt per toestel).
+- Beelden en geluid worden door de code gemaakt. Figuren spreken standaard een zachte fantasietaal; de toestelstem is een keuze bij Instellingen. Echte Nederlandse stemmen vragen opnames of een spraakdienst.
 
 - **Vlindersprong (dubbele sprong):** gekregen bij de windbloem, meteen te oefenen op een muur en een vijver zonder gevaar. Opent ook een hoge tak in het begingebied.
 - **Schaduwbolletje:** huppelt, kondigt aan (trilt), rolt, is dan duizelig. Drie keer kietelen (✋ of erop springen) maakt het je vriend. Botsen duwt je opzij, je verliest niets; na vier botsingen rolt het trager. Je mag er ook overheen springen.
 - **Opslag versie 2:** oude spellen worden omgezet; wie al voorbij de oefenmuur was, krijgt de vleugels.
+
+- **Ruime sprongen:** 155 hoog (was 128), landen met een teen op de rand, 0,18 s speling, kort tikken geeft bijna een volle sprong. In het water vallen brengt je terug naar de oever waar je sprong.
 
 ## Structuur
 | Bestand | Taak |

@@ -3,13 +3,13 @@ import { LEVEL, TALK } from './level.js';
 import { input, consume } from './input.js';
 import { sfx, setHappy } from './audio.js';
 
-const SPEED = 270, GRAVITY = 1700, JUMP = 660, JUMP2 = 600, COYOTE = 0.12, BUFFER = 0.13, HALF = 14, HEIGHT = 50;
+const SPEED = 275, GRAVITY = 1600, JUMP = 705, JUMP2 = 630, COYOTE = 0.18, BUFFER = 0.18, HALF = 14, EDGE = 22, STEP = 20, HEIGHT = 50;
 
 export function createWorld(save, hooks) {
   const state = {
     s: save, t: 0, cam: 0, camY: 0, bloom: save.restored ? 1 : 0, bridgeGrow: save.bridge ? 1 : 0, cover: 1,
     seq: [], bounce: [0, 0, 0], hint: null, mistakes: 0, puzzleTime: 0, fx: [], target: null, glyph: '', zoom: 1, lift: 0, cheer: 0, step: 0,
-    player: { x: LEVEL.checkpoints[save.checkpoint] ?? LEVEL.start.x, y: 430, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, squash: 0, air2: false, wing: 0, stun: 0, safe: 0 },
+    player: { x: LEVEL.checkpoints[save.checkpoint] ?? LEVEL.start.x, y: 430, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, squash: 0, air2: false, wing: 0, stun: 0, safe: 0, off: 0 },
     tip: null, wallTime: 0, bumps: 0,
     shade: { x: LEVEL.shade.x, y: 430, dir: -1, mode: 'hop', time: 0, tickles: 0, laugh: 0, friend: save.shadeFriend },
   };
@@ -30,7 +30,8 @@ export function createWorld(save, hooks) {
   function move(dt) {
     p.stun = Math.max(0, p.stun - dt); p.safe = Math.max(0, p.safe - dt); p.wing = Math.max(0, p.wing - dt);
     const want = p.stun > 0 ? p.vx : input.x * SPEED;
-    const accel = p.ground ? 2200 : 1500;
+    // snel op gang, nog sneller stoppen en omkeren
+    const turn = want === 0 || want * p.vx < 0, accel = p.ground ? (turn ? 5200 : 3800) : (turn ? 3400 : 2800);
     p.vx += Math.max(-accel * dt, Math.min(accel * dt, want - p.vx));
     if (input.x) p.face = Math.sign(input.x);
     p.coyote = p.ground ? COYOTE : p.coyote - dt;
@@ -40,25 +41,29 @@ export function createWorld(save, hooks) {
     else if (save.wings && p.buffer > 0 && !p.air2 && !p.ground && !(p.vy > 0 && [...solids(), ...LEVEL.ledges].some((s) => p.x + HALF > s.x && p.x - HALF < s.x + s.w && s.y >= p.y && s.y - p.y < 24))) {
       p.vy = -JUMP2; p.buffer = 0; p.air2 = true; p.wing = 0.5; sfx('flutter'); burst(p.x, p.y - 8, '#ffd0ec', 9);
     }
-    // los laten = lagere sprong
-    const g = p.vy < 0 && !input.jumpHeld ? GRAVITY * 1.8 : GRAVITY;
+    // kort tikken geeft een iets lagere sprong, nooit een mini-sprongetje
+    const g = p.vy < 0 && !input.jumpHeld ? GRAVITY * 1.22 : GRAVITY;
     p.vy = Math.min(900, p.vy + g * dt);
     const all = solids();
     p.x = Math.max(20, Math.min(LEVEL.width - 20, p.x + p.vx * dt));
-    for (const s of all) if (p.x + HALF > s.x && p.x - HALF < s.x + s.w && p.y > s.y + 8 && p.y - HEIGHT < s.y + s.h) {
+    for (const s of all) if (p.x + HALF > s.x && p.x - HALF < s.x + s.w && p.y > s.y + STEP && p.y - HEIGHT < s.y + s.h) {
       p.x = p.x < s.x + s.w / 2 ? s.x - HALF : s.x + s.w + HALF; p.vx = 0;
     }
     const before = p.y, wasAir = !p.ground, fall = p.vy;
     p.y += p.vy * dt; p.ground = false;
-    if (p.vy >= 0) for (const s of [...all, ...LEVEL.ledges]) {
-      if (p.x + HALF > s.x && p.x - HALF < s.x + s.w && before <= s.y + 8 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
+    // ruime landing: een teen op de rand of net te laag telt ook
+    if (p.vy >= 0) {
+      let hit = null;
+      for (const s of [...all, ...LEVEL.ledges]) if (p.x + EDGE > s.x && p.x - EDGE < s.x + s.w && before <= s.y + STEP && p.y >= s.y && (!hit || s.y < hit.y)) hit = s;
+      if (hit) { if (p.y - hit.y > 3 && before > hit.y) p.off = Math.min(STEP, before - hit.y); p.y = hit.y; p.vy = 0; p.ground = true; if (!LEVEL.ledges.includes(hit)) state.safeX = Math.max(hit.x + 40, Math.min(hit.x + hit.w - 40, p.x)); }
     }
+    p.off = Math.max(0, p.off - dt * 160);
     if (p.ground) p.air2 = false;
     if (p.ground && wasAir && fall > 250) { p.squash = 0.18; dust(7, 60); sfx('land'); }
     p.squash = Math.max(0, p.squash - dt);
-    if (p.y > 540) { // in het water: meteen terug, niets kwijt
+    if (p.y > 540) { // in het water: meteen terug op de oever waar je sprong, niets kwijt
       sfx('splash'); burst(p.x, 465, '#bfe8ff', 16);
-      p.x = LEVEL.checkpoints[save.checkpoint]; p.y = 430; p.vx = p.vy = 0; p.ground = true;
+      p.x = state.safeX ?? LEVEL.checkpoints[save.checkpoint]; p.y = 430; p.off = 0; p.vx = p.vy = 0; p.ground = true;
     }
     // controlepunten alleen op vaste grond
     if (p.ground && p.y === 430) LEVEL.checkpoints.forEach((cx, i) => {

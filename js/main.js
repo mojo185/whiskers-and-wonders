@@ -1,6 +1,6 @@
 import * as store from './save.js';
 import { input, pollInput, consume, clearPressed, onDevice, setupTouch } from './input.js';
-import { initAudio, unlockAudio, applyVolume, pauseAudio, setHappy, speak, sfx } from './audio.js';
+import { initAudio, unlockAudio, applyVolume, pauseAudio, setHappy, speak, hush, sfx } from './audio.js';
 import { createWorld } from './world.js';
 import { render, initRender, setSize, VIEW_H } from './render.js';
 import { showMenu, closeMenu, menuOpen, updateMenu, animalCard } from './ui.js';
@@ -49,10 +49,10 @@ function showLine() {
   const [text, pictos] = dialog.lines[dialog.i];
   $('line').textContent = text; $('pictos').textContent = pictos;
   $('next').textContent = input.device === 'pad' ? 'A' : input.device === 'keys' ? '⏎' : '▶';
-  speak(text);
+  speak(text, dialog.id);
 }
 function talk(id, name, lines) {
-  dialog = { lines, i: 0 };
+  dialog = { id, lines, i: 0 };
   $('who').textContent = name; $('dialog').hidden = false;
   const p = $('portrait').getContext('2d'); p.clearRect(0, 0, 120, 120);
   p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'hog' ? 50 : 45, id === 'owl' ? 104 : 72, 1); p.restore();
@@ -61,7 +61,7 @@ function talk(id, name, lines) {
 function advance() {
   if (!dialog) return;
   if (++dialog.i < dialog.lines.length) return showLine();
-  dialog = null; $('dialog').hidden = true; window.speechSynthesis?.cancel(); clearPressed();
+  dialog = null; $('dialog').hidden = true; hush(); clearPressed();
 }
 $('dialog').addEventListener('click', advance);
 
@@ -88,7 +88,7 @@ const resume = () => { closeMenu(); clearPressed(); };
 const latestSlot = () => { const i = settings.last ?? 0; return store.load(i) ? i : [0, 1, 2].find((n) => store.load(n)); };
 
 function mainMenu(focus = 0) {
-  persist(); world = null; dialog = null; $('dialog').hidden = true; setHappy(false); window.speechSynthesis?.cancel();
+  persist(); world = null; dialog = null; $('dialog').hidden = true; setHappy(false); hush();
   const cont = latestSlot();
   const items = [];
   if (cont !== undefined) items.push({ label: '▶ Verder spelen', go: () => play(cont) });
@@ -125,7 +125,7 @@ function animalMenu(i) {
   showMenu({ title: 'Wie wil je zijn?', items, row: true, back: () => slotMenu('new') });
 }
 function pauseMenu(focus = 0) {
-  persist(); window.speechSynthesis?.cancel();
+  persist(); hush();
   const items = [
     { label: '▶ Verder spelen', go: resume },
     { label: '💾 Opslaan', go: () => { persist(true); } },
@@ -146,7 +146,7 @@ function settingsMenu(back, focus = 0) {
   const items = [
     { label: `🎵 Muziek ${dots(settings.music)}`, go: change('music', vol, 0) },
     { label: `🔔 Geluiden ${dots(settings.sfx)}`, go: change('sfx', vol, 1) },
-    { label: `🗣 Voorlezen: ${settings.voice ? 'aan' : 'uit'}`, go: change('voice', [true, false], 2) },
+    { label: `🗣 Stemmen: ${{ fantasie: 'fantasietaal', toestel: 'voorlezen (toestel)', uit: 'uit' }[settings.stem]}`, go: () => { change('stem', ['fantasie', 'toestel', 'uit'], 2)(); speak('Hallo, lief vosje!'); } },
     { label: `👆 Knoppen: ${{ 0.8: 'klein', 1: 'gewoon', 1.25: 'groot' }[settings.size]}`, go: change('size', [0.8, 1, 1.25], 3) },
     { label: `👻 Knoppen zichtbaar: ${{ 0.4: 'weinig', 0.75: 'gewoon', 1: 'veel' }[settings.alpha]}`, go: change('alpha', [0.4, 0.75, 1], 4) },
     { label: `🐢 Zuinige beelden: ${settings.lowQuality ? 'aan' : 'uit'}`, go: change('lowQuality', [false, true], 5) },

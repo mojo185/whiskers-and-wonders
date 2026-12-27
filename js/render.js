@@ -5,11 +5,12 @@ import { createGL } from './gl.js';
 import { loadArt, glyphSprite } from './art.js';
 
 export const VIEW_H = 540;
+const TOUCH = matchMedia('(pointer:coarse)').matches;
 const SUN = [0.71, 96], FIXED = new URLSearchParams(location.search).has('vast');
 const rnd = (i) => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
 const smooth = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 const rgbCache = {}; const rgb = (h) => (rgbCache[h] ||= (() => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; })());
-let G, A, canvas, figs = {}, glyphs = {}, cssW = 1, cssH = 1, dpr = 1, q = 1, slow = 0, fast = 0, prev = 0, ready = false;
+let G, A, canvas, figs = {}, glyphs = {}, cssW = 1, cssH = 1, dpr = 1, q = 1, fast = 0, prev = 0, ready = false;
 
 export async function initRender(cv, onProgress) {
   canvas = cv; G = createGL(cv);
@@ -19,21 +20,29 @@ export async function initRender(cv, onProgress) {
   cv.addEventListener('webglcontextrestored', () => initRender(cv), { once: true });
 }
 export function setSize(w, h, d) { cssW = w; cssH = h; dpr = d; size(); }
-function size() { if (!G) return; const s = Math.min(dpr, 1200 / cssH, 2200 / cssW) * q, w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } G.resize(w, h); }
+function size() { if (!G) return; const s = Math.min(dpr, (TOUCH ? 900 : 1200) / cssH, (TOUCH ? 1700 : 2200) / cssW) * q, w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } G.resize(w, h); }
 // zwakker toestel: vanzelf iets minder pixels in plaats van haperen
-function adapt(now) { const d = now - prev; prev = now; if (FIXED || d > 250) return; slow = d > 24 ? slow + 1 : Math.max(0, slow - 0.4); fast = d < 18.5 ? fast + 1 : 0; if (slow > 45 && q > 0.5) { q = Math.max(0.5, q - 0.12); slow = 0; size(); } else if (fast > 1500 && q < 1) { q = Math.min(1, q + 0.08); fast = 0; size(); } }
+let sum = 0, cnt = 0, calm = false;
+function adapt(now) {
+  const d = now - prev; prev = now; if (FIXED || d > 250) return;
+  sum += d; if (++cnt < 40) return;
+  const avg = sum / cnt; sum = cnt = 0;
+  if (avg > 18.6) { fast = 0; if (q > 0.5) { q = Math.max(0.5, q - (avg > 26 ? 0.2 : 0.1)); size(); } else calm = true; }
+  else if (++fast > 40 && q < 1 && !calm) { q = Math.min(1, q + 0.1); fast = 0; size(); }
+}
 
 // s: sprite, o: { w,h schaal, rot, flip, sway, tint, a, fog, blur, solid }
 function put(s, x, y, o = {}) {
   const { k = 1, kx = k, ky = k, rot = 0, flip = 1, sway = 0, tint, a = 1, fog = 0, blur = 0, solid = 1 } = o;
-  const l = -s.ax * kx, t = -s.ay * ky, r = l + s.w * kx, b = t + s.h * ky, cs = Math.cos(rot), sn = Math.sin(rot);
-  const p = [[l, t, sway], [r, t, sway], [r, b, 0], [l, b, 0]], v = new Array(8);
-  for (let i = 0; i < 4; i++) { const px = p[i][0] * flip + p[i][2], py = p[i][1]; v[i * 2] = x + px * cs - py * sn; v[i * 2 + 1] = y + px * sn + py * cs; }
-  if (Math.max(v[0], v[2], v[4], v[6]) < vx0 - 4 || Math.min(v[0], v[2], v[4], v[6]) > vx1 + 4) return;
+  const l = -s.ax * kx * flip, t = -s.ay * ky, r = l + s.w * kx * flip, b = t + s.h * ky, v = VERT, reach = Math.max(Math.abs(l), Math.abs(r)) + Math.abs(sway) + (rot ? Math.max(-t, b) : 0);
+  if (x + reach < vx0 - 4 || x - reach > vx1 + 4) return;
+  const cs = rot ? Math.cos(rot) : 1, sn = rot ? Math.sin(rot) : 0, ls = l + sway, rs = r + sway;
+  v[0] = x + ls * cs - t * sn; v[1] = y + ls * sn + t * cs; v[2] = x + rs * cs - t * sn; v[3] = y + rs * sn + t * cs;
+  v[4] = x + r * cs - b * sn; v[5] = y + r * sn + b * cs; v[6] = x + l * cs - b * sn; v[7] = y + l * sn + b * cs;
   const c = tint || WHITE; G.quad(s.t, v, FULL, c[0], c[1], c[2], a, fog, blur, solid);
 }
 const land = LEVEL.solids.filter((g) => !g.block).sort((a, b) => a.x - b.x), PONDS = land.slice(1).map((g, i) => [land[i].x + land[i].w, g.x]);
-const WHITE = [1, 1, 1], FULL = [0, 0, 1, 1]; let vx0 = 0, vx1 = 0;
+const VERT = new Float32Array(8), WHITE = [1, 1, 1], FULL = [0, 0, 1, 1]; let vx0 = 0, vx1 = 0;
 const light = (x, y, r, c, a = 1, solid = 0) => put(A.glow, x, y, { k: r / 64, tint: c, a, solid });
 function strip(s, off, x0, x1, y, o = {}) { const k = o.k || 1, w = s.w * k, u0 = (x0 + off) / w, t = y - s.ay * k; G.quad(s.t, [x0, t, x1, t, x1, t + s.h * k, x0, t + s.h * k], [u0, 0, u0 + (x1 - x0) / w, 1], ...(o.tint || WHITE), o.a ?? 1, o.fog || 0, o.blur || 0, 1); }
 function each(cam, w, f, gap, fn) { const off = cam * f; for (let i = Math.floor((off - 300) / gap); i * gap - off < w + 300; i++) fn(i * gap - off + (rnd(i) - 0.5) * gap * 0.5, i); }
@@ -42,7 +51,7 @@ function figure(id, x, y, paint, k = 1.14) { let f = figs[id]; if (!f) { const c
 
 export function render(state, w, settings) {
   if (!ready || window.__ww.draw === false) return; adapt(performance.now());
-  const { cam, camY, t, s, player, fx, bloom } = state, low = settings.lowQuality, H = cssH / (cssW / w), top = VIEW_H - H;
+  const { cam, camY, t, s, player, fx, bloom } = state, low = settings.lowQuality || calm, H = cssH / (cssW / w), top = VIEW_H - H;
   const z = state.zoom || 1, fxp = Math.max(0, Math.min(w, player.x - cam)), fy = 450, lift = (state.lift || 0), toX = (x) => (x - fxp) * z + fxp, toY = (y) => (y - fy) * z + fy - lift, U = (x) => toX(x) / w, V = (y) => (VIEW_H - toY(y)) / H;
   const base = [2 * z / w, -2 * z / H, 2 * (fxp - fxp * z) / w - 1, 2 * (VIEW_H - fy + fy * z + lift) / H - 1];
   G.begin(base, [0.66, 0.89, 0.86]); vx0 = 0; vx1 = w;
@@ -88,7 +97,7 @@ export function render(state, w, settings) {
   // grond
   for (const g of LEVEL.solids) if (!g.block) { const a = Math.max(vx0 - 2, g.x), b = Math.min(vx1 + 2, g.x + g.w); if (b > a) strip(A.ground, 0, a, b, g.y, {}); for (const [x, f] of [[g.x, -1], [g.x + g.w, 1]]) if (x > 0 && x < LEVEL.width) put(A.cliff, x, g.y, { flip: f }); }
   G.setKeep(0.5); for (const g of LEVEL.solids) if (g.block) put(A[g.block], g.x, g.y);
-  for (const p of LEVEL.ledges) { const mx = p.x + p.w / 2, on = Math.abs(player.x - mx) < p.w / 2 && player.y === p.y ? 1 : 0; if (p.kind === 'shroom') put(A.shroomLedge, mx, p.y, { ky: Math.min(1, (430 - p.y + 26) / 270), kx: 1 }); else if (p.kind === 'stone') put(A.stone, mx, p.y); else put(A['branch' + p.w], p.x, p.y, { rot: on * 0.006 }); }
+  for (const p of LEVEL.ledges) { const mx = p.x + p.w / 2, on = Math.abs(player.x - mx) < p.w / 2 && player.y === p.y ? 1 : 0; if (p.kind === 'shroom') put(A.shroomLedge, mx, p.y, { ky: Math.min(1, (430 - p.y + 26) / 270), kx: p.w / 112 }); else if (p.kind === 'stone') put(A.stone, mx, p.y, { kx: p.w / 90 }); else put(A['branch' + p.w], p.x, p.y, { rot: on * 0.006 }); }
   G.setKeep(0);
   // gras en bloemen: bloemen gaan open waar kleur is
   for (const g of LEVEL.solids) { const gap = 23, big = !g.block; for (let i = Math.max(1, Math.floor((vx0 - g.x) / gap) - 1); i * gap < g.w - 14 && g.x + i * gap < vx1 + 30; i++) { const n = i + g.x, x = g.x + i * gap + rnd(n) * 14, push = Math.max(0, 1 - Math.abs(x - player.x) / 34) * (Math.abs(player.y - g.y) < 20 ? 1 : 0) * Math.sign(x - player.x || 1) * 12, r = rnd(n + 40);
@@ -120,7 +129,7 @@ export function render(state, w, settings) {
   G.setKeep(0); const gy = [...LEVEL.solids, ...LEVEL.ledges].filter((g) => player.x > g.x && player.x < g.x + g.w && g.y >= player.y - 2).reduce((m, g) => Math.min(m, g.y), 999); if (gy < 900) put(A.glow, player.x, gy + 3, { kx: 0.44 - Math.min(0.24, (gy - player.y) / 500), ky: 0.09, tint: [0.03, 0.03, 0.12], a: 0.62 }); G.setKeep(1);
   if (s.seed) { const a = t * 1.5, x = player.x - player.face * 30 + Math.cos(a) * 5, y = player.y - 74 + Math.sin(a * 1.4) * 5; light(x, y, 46, [0.62, 1, 0.4], 0.7); put(A.seed, x, y, { k: 0.55 }); }
   if (player.wing > 0) { const u = Math.min(1, player.wing * 4), fl = 0.4 + 0.6 * Math.abs(Math.sin(t * 24)), bx = player.x - player.face * 7, by = player.y - 40; light(bx, by, 130, [1, 0.6, 0.9], u * 0.6, 0.2); for (const [e, k] of [[-1, 4.6], [1, 4]]) put(A.wing, bx, by, { k: k * u, kx: k * u * fl, flip: e * player.face, rot: e * player.face * -0.35, a: u }); }
-  figure('hero', player.x, player.y + 1, (c, x, y) => drawAnimal(c, s.animal, x, y, t, { run: player.ground ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground, vy: player.vy, face: player.face, crown: s.crownOn, squash: player.squash, happy: state.cheer > 0 }));
+  figure('hero', player.x, player.y + 1 + player.off, (c, x, y) => drawAnimal(c, s.animal, x, y, t, { run: player.ground ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground, vy: player.vy, face: player.face, crown: s.crownOn, squash: player.squash, happy: state.cheer > 0 }));
   G.setKeep(0);
   if (state.cover > 0.02) for (let i = 0; i < 9; i++) put(A['cover' + i % 2], 680 + i * 24 + rnd(i) * 10, 78 + rnd(i + 30) * 62, { a: state.cover, k: 0.9 + rnd(i) * 0.3, sway: wind(i, 3), flip: i % 2 ? 1 : -1 });
   G.setKeep(1);

@@ -32,6 +32,6 @@ export function write(i, data) {
 export function erase(i) {
   for (const k of [key(i), key(i) + '.bak']) { delete memory[k]; try { localStorage.removeItem(k); } catch {} }
 }
-const DEFAULTS = { music: 5, sfx: 7, voice: true, size: 1, alpha: 0.75, lowQuality: false };
+const DEFAULTS = { music: 5, sfx: 7, stem: 'fantasie', size: 1, alpha: 0.75, lowQuality: false };
 export function loadSettings() { try { return { ...DEFAULTS, ...JSON.parse(get('ww.settings') || '{}') }; } catch { return { ...DEFAULTS }; } }
 export function saveSettings(s) { set('ww.settings', JSON.stringify(s)); }

@@ -4,7 +4,7 @@ export const ANIMALS = {
   cat:    { name: 'Katje',     hi: '#c3c4ea', body: '#8f8fc4', lo: '#54508c', light: '#fbf7ff', lightLo: '#cfc6ea', sock: '#fbf7ff', inner: '#f3a4b8', iris: ['#7ff0c8', '#1b8f86'], scarf: ['#ff7f9e', '#b83268'], nose: '#e8748c' },
   rabbit: { name: 'Konijntje', hi: '#fff0da', body: '#eccba4', lo: '#b98660', light: '#fffaf2', lightLo: '#ecd5bd', sock: '#fffaf2', inner: '#f6a9a4', iris: ['#b99bff', '#5a3aa8'], scarf: ['#ffd15a', '#d98420'], nose: '#e58484' },
 };
-const TAU = Math.PI * 2, S = 3.2, BW = 400, BH = 400, OX = 62, OY = 112;
+const TAU = Math.PI * 2, S = 2.5, BW = 312, BH = 312, OX = 62, OY = 112;
 const mk = () => { const c = document.createElement('canvas'); c.width = BW; c.height = BH; return c; };
 let buf, rim;
 const E = (c, x, y, rx, ry, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), r, 0, TAU); c.fill(); };
@@ -21,7 +21,7 @@ function stage(c, x, y, paint) {
   paint(b);
   b.globalCompositeOperation = 'source-atop'; b.fillStyle = LG(b, 26, -86, -22, 0, 'rgba(255,238,170,.26)', 'rgba(255,220,170,0)', 'rgba(52,26,96,.34)'); b.fillRect(-OX, -OY, 130, 130);
   r.globalCompositeOperation = 'source-over'; r.clearRect(0, 0, BW, BH); r.drawImage(buf, 0, 0);
-  r.globalCompositeOperation = 'destination-out'; r.drawImage(buf, -4.5, 5);
+  r.globalCompositeOperation = 'destination-out'; r.drawImage(buf, -3.5, 3.9);
   r.globalCompositeOperation = 'source-in'; r.fillStyle = '#fff0b8'; r.fillRect(0, 0, BW, BH);
   b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-atop'; b.globalAlpha = 0.72; b.drawImage(rim, 0, 0);
   b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';

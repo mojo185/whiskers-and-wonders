@@ -7,25 +7,26 @@ export const LEVEL = {
     { x: 760, y: 376, w: 130, h: 54, block: 'blockA' },
     { x: 1690, y: 430, w: 810, h: 300 },
     { x: 2900, y: 430, w: 720, h: 300 },
-    { x: 3360, y: 260, w: 140, h: 170, block: 'blockC' },   // oefenmuur: alleen met de vlindersprong
+    { x: 3360, y: 235, w: 140, h: 195, block: 'blockC' },   // oefenmuur: alleen met de vlindersprong
     { x: 3870, y: 430, w: 2030, h: 300 },
     { x: 4730, y: 370, w: 120, h: 60, block: 'blockB' },
   ],
   // platforms waar je van onderaf doorheen springt
   ledges: [
-    { x: 960, y: 345, w: 110, kind: 'shroom' },
-    { x: 1120, y: 265, w: 110, kind: 'shroom' },
-    { x: 960, y: 185, w: 100, kind: 'branch' },
+    { x: 935, y: 350, w: 165, kind: 'shroom' },
+    { x: 1105, y: 270, w: 165, kind: 'shroom' },
+    { x: 930, y: 190, w: 150, kind: 'branch' },
     { x: 690, y: 150, w: 220, kind: 'branch' },   // geheime boomholte
-    { x: 1555, y: 420, w: 95, kind: 'stone' },
-    { x: 4880, y: 300, w: 110, kind: 'branch' },
-    { x: 4700, y: 225, w: 120, kind: 'branch' },
-    { x: 1290, y: 95, w: 110, kind: 'branch' },    // pas bereikbaar met de vlindersprong
+    { x: 1530, y: 420, w: 130, kind: 'stone' },
+    { x: 4865, y: 300, w: 150, kind: 'branch' },
+    { x: 4680, y: 225, w: 150, kind: 'branch' },
+    { x: 3680, y: 424, w: 130, kind: 'stone' },     // rustpunt in de brede vijver
+    { x: 1290, y: 72, w: 150, kind: 'branch' },    // pas bereikbaar met de vlindersprong
   ],
   bridge: { x: 2500, y: 430, w: 400 },
   // volgorde niet wijzigen: opgeslagen spellen bewaren het nummer. Nieuwe punten achteraan.
   checkpoints: [160, 1360, 1800, 2430, 2960, 5250, 3560, 3920],
-  sparks: [[420,360],[825,320],[1015,300],[1175,220],[1010,140],[1615,350],[1900,380],[2440,370],[2700,350],[3040,380],[4935,255],[5730,370],[3430,200],[3745,270],[1320,50],[1370,50]],
+  sparks: [[420,360],[825,320],[1015,300],[1175,220],[1010,140],[1615,350],[1900,380],[2440,370],[2700,350],[3040,380],[4935,255],[5730,370],[3430,178],[3745,270],[1320,28],[1370,28]],
   crown: { x: 750, y: 120 },
   seed: { x: 4760, y: 190 },
   tree: { x: 5460, y: 430 },

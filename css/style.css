@@ -63,3 +63,7 @@ table{margin:0 auto 10px;border-collapse:collapse}td{padding:4px 12px;text-align
 .talk{color:#4a2844}.talk b{color:#a0508c}#next{background:linear-gradient(#ffcf6a,#f0903a)}
 #toast{background:linear-gradient(#3b2a6aee,#241a4aee);border:2px solid #ffd98a;box-shadow:0 0 30px #ffcf6a66}
 @media (max-height:440px){.home .panel h1{margin-bottom:8px}.logo{font-size:38px}.home .col{gap:7px}}
+
+/* ruimer raakvlak voor kleine vingers */
+.tbtn::after{content:'';position:absolute;inset:-14px;border-radius:50%}
+#stickBase,#stickKnob{pointer-events:none;will-change:transform}

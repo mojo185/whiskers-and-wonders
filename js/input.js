@@ -63,17 +63,21 @@ export function pollInput() {
 
 export function setupTouch() {
   const zone = document.getElementById('stickZone'), base = document.getElementById('stickBase'), knob = document.getElementById('stickKnob');
-  let id = null;
-  const move = (e) => {
-    const r = base.getBoundingClientRect();
-    let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-    let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    const len = Math.max(1, Math.hypot(dx, dy)); dx /= len; dy /= len;
-    knob.style.transform = `translate(${dx * r.width * 0.3}px,${dy * r.height * 0.3}px)`;
-    touch.x = Math.abs(dx) < 0.18 ? 0 : Math.sign(dx) * Math.min(1, Math.abs(dx) * 1.35);
+  // de stick komt naar de duim toe: waar je ook neerzet, een klein duwtje is genoeg
+  let id = null, ox = 0, oy = 0;
+  const place = () => { const r = base.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, R: r.width / 2 }; };
+  const down = (e) => {
+    base.style.transform = ''; const p = place(), far = Math.hypot(e.clientX - p.x, e.clientY - p.y) > p.R * 1.25;
+    ox = far ? e.clientX : p.x; oy = far ? e.clientY : p.y; base.style.transform = far ? `translate(${ox - p.x}px,${oy - p.y}px)` : '';
   };
-  const end = (e) => { if (e.pointerId !== id) return; id = null; touch.x = 0; knob.style.transform = ''; };
-  zone.addEventListener('pointerdown', (e) => { id = e.pointerId; zone.setPointerCapture?.(id); move(e); });
+  const move = (e) => {
+    const R = base.offsetWidth / 2; let dx = e.clientX - ox, dy = e.clientY - oy;
+    if (Math.abs(dx) > R) { const over = dx - Math.sign(dx) * R; ox += over; dx -= over; const m = /translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(base.style.transform); base.style.transform = `translate(${(m ? +m[1] : 0) + over}px,${m ? +m[2] : 0}px)`; }
+    dy = Math.max(-R, Math.min(R, dy)); knob.style.transform = `translate(${dx * 0.6}px,${dy * 0.6}px)`;
+    const a = Math.abs(dx) / R; touch.x = a < 0.12 ? 0 : Math.sign(dx) * Math.min(1, 0.35 + a * 1.6);
+  };
+  const end = (e) => { if (e.pointerId !== id) return; id = null; touch.x = 0; knob.style.transform = base.style.transform = ''; };
+  zone.addEventListener('pointerdown', (e) => { id = e.pointerId; zone.setPointerCapture?.(id); down(e); move(e); });
   zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
   const button = (el, down, up) => {
