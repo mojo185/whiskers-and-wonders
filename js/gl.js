@@ -33,14 +33,14 @@ void main(){ vec2 s=gl_FragCoord.xy/res; if(s.x<span.x||s.x>span.y||s.y>line) di
 const COPY_FS = `#version 300 es
 precision mediump float; uniform sampler2D tex; in vec2 uv; out vec4 o; void main(){ o=texture(tex,uv); }`;
 const FINAL_FS = `#version 300 es
-precision highp float; uniform sampler2D tex, glow, rays; uniform vec2 res, hero, wave; uniform vec2 px; uniform float sharp, heroR, waveR, full, t, fxOn, asp; in vec2 uv; out vec4 o;
+precision highp float; uniform sampler2D tex, glow, rays; uniform vec2 res, hero, wave; uniform vec2 px; uniform float soft, sharp, heroR, waveR, full, t, fxOn, asp; in vec2 uv; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){ vec4 s=texture(tex,uv); vec3 c=s.rgb;
  if(sharp>.001){ // contrast-adaptieve verscherping (CAS) na opschalen
   vec3 n=texture(tex,uv+vec2(0.,px.y)).rgb,e=texture(tex,uv+vec2(px.x,0.)).rgb,d=texture(tex,uv-vec2(0.,px.y)).rgb,b=texture(tex,uv-vec2(px.x,0.)).rgb;
   vec3 mn=min(c,min(min(n,e),min(d,b))),mx=max(c,max(max(n,e),max(d,b))); vec3 am=sqrt(clamp(min(mn,1.-mx)/max(mx,vec3(.004)),0.,1.)); vec3 k=-am*sharp;
   c=clamp((c+(n+e+d+b)*k)/(1.+4.*k),0.,1.); } vec2 a=vec2(asp,1.);
- vec3 g=texture(glow,uv).rgb, r=texture(rays,uv).rgb; vec3 lw1=clamp((g*.42+r*vec3(1.,.84,.55)*.26)*fxOn,0.,1.);
+ vec3 g=texture(glow,uv).rgb, r=texture(rays,uv).rgb; vec3 lw1=clamp((g*.42+r*vec3(1.,.84,.55)*.26)*fxOn*(1.-soft*.62),0.,1.);
  if(full>.5) c+=lw1*(1.-c*.92); else { // hersteld bos slaat al het schemerwerk over
  vec2 dw=(uv-wave)*a, dh=(uv-hero)*a; float an=atan(dw.y,dw.x);
  float lw=length(dw)+.025*sin(an*7.+t*2.)+.015*sin(an*17.-t*3.);
@@ -51,11 +51,13 @@ void main(){ vec4 s=texture(tex,uv); vec3 c=s.rgb;
  // betoverde schemering: koel, stil en maanverlicht
  vec3 dusk=l<.5?mix(vec3(.035,.05,.13),vec3(.34,.44,.62),l*2.):mix(vec3(.34,.44,.62),vec3(.86,.92,1.),l*2.-1.);
  dusk=mix(dusk,c*vec3(.72,.84,1.05),.16)*.92;
- vec3 warm=c+lw1*(1.-c*.92); vec3 lc=clamp((vec3(dot(g,vec3(.33)))*vec3(.5,.62,.9)*.3+g*.1+dot(r,vec3(.33))*vec3(.45,.6,.95)*.22)*fxOn,0.,1.); vec3 cold=dusk+lc*(1.-dusk);
+ if(soft>.5){ // zachte lila-roze schemering in plaats van diepblauw
+  vec3 q=l<.55?mix(vec3(.17,.16,.38),vec3(.47,.49,.77),l/.55):mix(vec3(.47,.49,.77),vec3(1.,.86,.86),(l-.55)/.45); dusk=mix(q,c,.2); }
+ vec3 warm=c+lw1*(1.-c*.92); vec3 lc=clamp((vec3(dot(g,vec3(.33)))*vec3(.5,.62,.9)*.3+g*.1+dot(r,vec3(.33))*vec3(.45,.6,.95)*.22)*fxOn*(1.-soft*.55),0.,1.); vec3 cold=dusk+lc*(1.-dusk);
  c=mix(cold,warm,k);
  float edge=exp(-pow((lw-waveR+.05)/.035,2.))*step(.001,waveR)*(1.-full); c+=edge*vec3(1.,.82,.45)*.9; }
- c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.35); // zacht contrast
- float v=length((uv-.5)*vec2(1.05,1.)); c*=1.-smoothstep(.42,.95,v)*.5;
+ c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),mix(.35,.3,soft)); // zacht contrast
+ float v=length((uv-.5)*vec2(1.05,1.)); c*=1.-smoothstep(.42,.95,v)*mix(.5,.22,soft);
  c+=(h(uv*res+t)-.5)/160.;
  o=vec4(c,1.); }`;
 
@@ -166,7 +168,7 @@ export function createGL(canvas) {
     }
     pass(P.final, null, T.scene.t, (p) => {
       bind(1, T.c.t); gl.uniform1i(p.u('glow'), 1); bind(2, T.r.t); gl.uniform1i(p.u('rays'), 2); gl.activeTexture(gl.TEXTURE0);
-      gl.uniform2f(p.u('px'), 1 / W, 1 / H); gl.uniform1f(p.u('sharp'), Math.min(0.17, Math.max(0, canvas.width / W - 1) * 0.3)); gl.uniform2f(p.u('res'), canvas.width, canvas.height); gl.uniform2fv(p.u('hero'), o.hero); gl.uniform2fv(p.u('wave'), o.wave);
+      gl.uniform2f(p.u('px'), 1 / W, 1 / H); gl.uniform1f(p.u('soft'), o.soft ? 1 : 0); gl.uniform1f(p.u('sharp'), Math.min(0.17, Math.max(0, canvas.width / W - 1) * 0.3)); gl.uniform2f(p.u('res'), canvas.width, canvas.height); gl.uniform2fv(p.u('hero'), o.hero); gl.uniform2fv(p.u('wave'), o.wave);
       gl.uniform1f(p.u('heroR'), o.heroR); gl.uniform1f(p.u('waveR'), o.waveR); gl.uniform1f(p.u('full'), o.full);
       gl.uniform1f(p.u('t'), o.t % 1000); gl.uniform1f(p.u('fxOn'), o.fx ? 1 : 0); gl.uniform1f(p.u('asp'), W / H);
     });

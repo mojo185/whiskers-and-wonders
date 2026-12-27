@@ -3,12 +3,12 @@ export const LEVEL = {
   width: 7900,
   start: { x: 160, y: 430 },
   solids: [
-    { x: -100, y: 430, w: 1600, h: 300 },
+    { x: -100, y: 430, w: 1560, h: 300 },
     { x: 760, y: 376, w: 130, h: 54, block: 'blockA' },
-    { x: 1690, y: 430, w: 810, h: 300 },
-    { x: 2900, y: 430, w: 720, h: 300 },
+    { x: 1760, y: 430, w: 740, h: 300 },
+    { x: 2900, y: 430, w: 700, h: 300 },
     { x: 3360, y: 235, w: 140, h: 195, block: 'blockC' },   // oefenmuur: alleen met de vlindersprong
-    { x: 3870, y: 430, w: 4130, h: 300 },
+    { x: 3900, y: 430, w: 4100, h: 300 },
     { x: 5850, y: 130, w: 270, h: 60, hidden: true },    // dak van de rots met de grot
     { x: 5850, y: 190, w: 60, h: 240, hidden: true },
     { x: 6830, y: 370, w: 120, h: 60, block: 'blockB' },
@@ -19,18 +19,18 @@ export const LEVEL = {
     { x: 1105, y: 270, w: 165, kind: 'shroom' },
     { x: 930, y: 190, w: 150, kind: 'branch' },
     { x: 690, y: 150, w: 220, kind: 'branch' },   // geheime boomholte
-    { x: 1530, y: 420, w: 130, kind: 'stone' },
+    { x: 1563, y: 420, w: 94, kind: 'stone' },
     { x: 6965, y: 300, w: 150, kind: 'branch' },
     { x: 4605, y: 300, w: 150, kind: 'branch' },     // spiegels
     { x: 4830, y: 300, w: 150, kind: 'branch' },
     { x: 6135, y: 300, w: 150, kind: 'branch' },     // terug omhoog op de rots
     { x: 6780, y: 225, w: 150, kind: 'branch' },
-    { x: 3680, y: 424, w: 130, kind: 'stone' },     // rustpunt in de brede vijver
+    { x: 3703, y: 420, w: 94, kind: 'stone' },     // rustpunt in de brede vijver
     { x: 1290, y: 72, w: 150, kind: 'branch' },    // pas bereikbaar met de vlindersprong
   ],
   bridge: { x: 2500, y: 430, w: 400 },
   // volgorde niet wijzigen: opgeslagen spellen bewaren het nummer. Nieuwe punten achteraan.
-  checkpoints: [160, 1360, 1800, 2430, 2960, 7130, 3560, 3920, 4510, 5130, 6330],
+  checkpoints: [160, 1360, 1800, 2430, 2960, 7130, 3550, 3945, 4510, 5130, 6330],
   sparks: [[420,360],[825,320],[1015,300],[1175,220],[1010,140],[1615,350],[1900,380],[2440,370],[2700,350],[3040,380],[7035,255],[7830,370],[3430,178],[3745,270],[1320,28],[1370,28],[4680,190],[5985,90],[5960,390]],
   crown: { x: 750, y: 120 },
   seed: { x: 6860, y: 190 },

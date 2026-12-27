@@ -4,6 +4,9 @@ export const ANIMALS = {
   cat:    { name: 'Katje',     hi: '#c3c4ea', body: '#8f8fc4', lo: '#54508c', light: '#fbf7ff', lightLo: '#cfc6ea', sock: '#fbf7ff', inner: '#f3a4b8', iris: ['#7ff0c8', '#1b8f86'], scarf: ['#ff7f9e', '#b83268'], nose: '#e8748c' },
   rabbit: { name: 'Konijntje', hi: '#fff0da', body: '#eccba4', lo: '#b98660', light: '#fffaf2', lightLo: '#ecd5bd', sock: '#fffaf2', inner: '#f6a9a4', iris: ['#b99bff', '#5a3aa8'], scarf: ['#ffd15a', '#d98420'], nose: '#e58484' },
 };
+let SOFT = false;
+const mixHex = (a, b, k) => { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return '#' + [0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * k).toString(16).padStart(2, '0')).join(''); };
+export function setSoft(on) { if (!on || SOFT) return; SOFT = true; for (const a of Object.values(ANIMALS)) { a.body = mixHex(a.body, '#ffe6d6', 0.16); a.hi = mixHex(a.hi, a.body, 0.55); a.lo = mixHex(a.lo, a.body, 0.5); a.lightLo = mixHex(a.lightLo, a.light, 0.45); a.sock = mixHex(a.sock, a.body, 0.18); a.scarf = [mixHex(a.scarf[0], '#ffffff', 0.12), mixHex(a.scarf[1], a.scarf[0], 0.45)]; } }
 const TAU = Math.PI * 2, S = 2.5, BW = 312, BH = 312, OX = 62, OY = 112;
 const mk = () => { const c = document.createElement('canvas'); c.width = BW; c.height = BH; return c; };
 let buf, rim;
@@ -19,17 +22,19 @@ function stage(c, x, y, paint) {
   b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, BW, BH);
   b.setTransform(S, 0, 0, S, OX * S, OY * S);
   paint(b);
-  b.globalCompositeOperation = 'source-atop'; b.fillStyle = LG(b, 26, -86, -22, 0, 'rgba(255,238,170,.26)', 'rgba(255,220,170,0)', 'rgba(52,26,96,.34)'); b.fillRect(-OX, -OY, 130, 130);
+  b.globalCompositeOperation = 'source-atop'; b.fillStyle = SOFT ? LG(b, 26, -86, -22, 0, 'rgba(255,246,226,.16)', 'rgba(255,230,214,0)', 'rgba(120,84,150,.16)') : LG(b, 26, -86, -22, 0, 'rgba(255,238,170,.26)', 'rgba(255,220,170,0)', 'rgba(52,26,96,.34)'); b.fillRect(-OX, -OY, 130, 130);
   r.globalCompositeOperation = 'source-over'; r.clearRect(0, 0, BW, BH); r.drawImage(buf, 0, 0);
   r.globalCompositeOperation = 'destination-out'; r.drawImage(buf, -3.5, 3.9);
   r.globalCompositeOperation = 'source-in'; r.fillStyle = '#fff0b8'; r.fillRect(0, 0, BW, BH);
-  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-atop'; b.globalAlpha = 0.72; b.drawImage(rim, 0, 0);
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-atop'; b.globalAlpha = SOFT ? 0.2 : 0.72; b.drawImage(rim, 0, 0);
   b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
   c.drawImage(buf, x - OX, y - OY, BW / S, BH / S);
 }
 
 function eye(c, x, y, rx, ry, iris, open, look = 0) {
   if (open < 0.25) { c.strokeStyle = '#2a1520'; c.lineWidth = 1.9; c.lineCap = 'round'; c.beginPath(); c.arc(x, y - 1.5, rx * 0.95, 0.25, Math.PI - 0.25); c.stroke(); return; }
+  if (SOFT) { // eenvoudig prentenboekoog: donkere ovaal, een glimlicht en een zachte gloed onderin
+    const X = x + look * 0.7, a = rx * 0.82, b = ry * 0.86 * open; E(c, X, y, a, b, '#3a2734'); c.save(); c.beginPath(); c.ellipse(X, y, a, b, 0, 0, TAU); c.clip(); E(c, X, y + ry * 0.62, a * 0.9, ry * 0.42, mixHex(iris[1], '#3a2734', 0.25)); c.restore(); E(c, X + a * 0.3, y - b * 0.42, a * 0.34, b * 0.27, '#fff'); return; }
   E(c, x, y, rx + 0.7, (ry + 0.7) * open, '#25121d');
   c.save(); c.beginPath(); c.ellipse(x, y, rx, ry * open, 0, 0, TAU); c.clip();
   E(c, x + look, y + 0.8, rx * 0.95, ry, LG(c, 0, y - ry, 0, y + ry, '#2b1420', iris[1], iris[0]));
@@ -77,12 +82,16 @@ function ear(c, k, a, x, y, rot, far) {
 
 // stap van één pootje: opgetild naar voren, op de grond naar achteren
 export const footAt = (q, run) => [-Math.cos(q) * 14 * run, -Math.max(0, Math.sin(q)) * 9 * run];
+// rustmomenten: 1 rondkijken, 2 uitrekken, 3 huppelwiebel
+function gesture(idle) { if (!SOFT || idle < 2.2) return [0, 0]; const u = (idle - 2.2) % 11; return u < 3 ? [1, u / 3] : u > 4.2 && u < 6.4 ? [2, (u - 4.2) / 2.2] : u > 7.8 && u < 9.2 ? [3, (u - 7.8) / 1.4] : [0, 0]; }
 function paintAnimal(c, k, t, o) {
+  const [ge, gu] = gesture(o.idle || 0), gs = Math.sin(gu * Math.PI);
   const a = ANIMALS[k], { run, air, vy, face, crown, squash, happy } = o;
   const ph = t * 19, up = air && vy < 0, breath = Math.sin(t * 2.3);
   const bob = air ? 0 : run > 0.05 ? Math.abs(Math.sin(ph)) * 3.2 * run : breath * 0.7;
   const st = air ? Math.max(-0.07, Math.min(0.13, -vy / 4600)) : -squash;
-  c.scale(face * (1 - st * 0.7), 1 + st);
+  if (ge === 2) c.scale(1 - gs * 0.07, 1 + gs * 0.13); if (ge === 3) { c.translate(0, -Math.abs(Math.sin(gu * Math.PI * 3)) * 5); c.rotate(Math.sin(gu * Math.PI * 6) * 0.07); }
+  c.scale(face * (1 - st * (SOFT ? 1.2 : 0.7)), 1 + st * (SOFT ? 1.5 : 1));
   c.rotate(air ? Math.max(-0.12, Math.min(0.16, vy / 4000)) : run * 0.09);
   const feet = [0, 1].map((i) => {
     if (air) return up ? [[-8, -2], [7, -8]][i] : [[-9, -5], [9, -3]][i];
@@ -91,7 +100,8 @@ function paintAnimal(c, k, t, o) {
   const leg = (i, col) => { const [fx, fy] = feet[i], hx = i ? 5 : -5; line(c, [hx, -12 - bob, hx + (fx - hx) * 0.2 + 3, -7 + fy * 0.7, fx, fy - 4], 8.5, col); E(c, fx + 2.6, fy - 3.4, 7.6, 4.3, a.lo); E(c, fx + 2.6, fy - 3.9, 7.1, 3.9, k === 'fox' ? a.sock : LG(c, 0, fy - 8, 0, fy, a.sock, a.lightLo)); };
   const arm = (i, col) => {
     const sx = i ? 8 : -8, sy = -25 - bob, sw = -Math.cos(ph + (i ? 0 : Math.PI)) * run;
-    const hx = air ? sx + (up ? (i ? 9 : -7) : (i ? 11 : -11)) : happy ? sx + (i ? 9 : -9) : sx + sw * 10 + (i ? 2 : -1), hy = air ? sy + (up ? -5 : -8) : happy ? sy - 10 + Math.sin(t * 9 + i) * 2 : sy + 11 - Math.abs(sw) * 4;
+    const up2 = ge === 2 ? gs : 0;
+    const hx = up2 > 0.02 ? sx + (i ? 9 : -9) * up2 : air ? sx + (up ? (i ? 9 : -7) : (i ? 11 : -11)) : happy ? sx + (i ? 9 : -9) : sx + sw * 10 + (i ? 2 : -1), hy = up2 > 0.02 ? sy + 11 - 24 * up2 : air ? sy + (up ? -5 : -8) : happy ? sy - 10 + Math.sin(t * 9 + i) * 2 : sy + 11 - Math.abs(sw) * 4;
     line(c, [sx, sy, (sx + hx) / 2 + (i ? 3 : -3), (sy + hy) / 2 + 2, hx, hy], 6.4, col); E(c, hx, hy, 4.1, 3.8, a.sock);
   };
   tail(c, k, a, t, run, air ? vy : 0);
@@ -112,7 +122,7 @@ function paintAnimal(c, k, t, o) {
   E(c, 9, -27.6, 3.4, 3.4, '#c98a1c'); E(c, 9.5, -28.2, 2.4, 2.4, '#ffe27a'); c.restore();
   arm(0, a.body);
   // hoofd
-  c.save(); c.translate(3, -47 - bob * 1.15 + (air ? vy / 500 : 0)); c.rotate((run > 0.05 ? -0.05 : Math.sin(t * 0.9) * 0.03) + (air ? -vy / 9000 : 0));
+  c.save(); c.translate(3, -47 - bob * 1.15 + (air ? vy / 500 : 0)); c.rotate((ge === 1 ? Math.sin(gu * TAU) * 0.13 : 0) + (run > 0.05 ? -0.05 : Math.sin(t * 0.9) * 0.03) + (air ? -vy / 9000 : 0));
   const flop = air ? Math.max(-0.5, Math.min(0.4, -vy / 1100)) : -run * 0.32, tw = Math.sin(t * 0.83) > 0.97 ? Math.sin(t * 38) * 0.14 : 0;
   ear(c, k, a, 11, -13, 0.3 + flop * 0.8, true); ear(c, k, a, -9, -13, -0.26 + flop + tw, false);
   const head = () => {
@@ -127,12 +137,12 @@ function paintAnimal(c, k, t, o) {
   E(c, -7.5, 8.4, 5.6, 3.3, RG(c, -7.5, 8.4, 5.6, 'rgba(255,96,110,.6)', 'rgba(255,96,110,0)')); E(c, 18.5, 8.4, 4, 3, RG(c, 18.5, 8.4, 4.4, 'rgba(255,96,110,.55)', 'rgba(255,96,110,0)'));
   c.restore();
   c.fillStyle = a.hi; for (const [x, r] of [[-4, -0.5], [0, -0.1], [4, 0.35]]) { c.save(); c.translate(x, -17); c.rotate(r + flop * 0.5); c.beginPath(); c.moveTo(-2.6, 1.5); c.quadraticCurveTo(-1.5, -4, 0.8, -7.5); c.quadraticCurveTo(2.4, -3, 2.6, 1.5); c.fill(); c.restore(); }
-  const b = (t + 0.4) % 3.7, open = happy ? 0.1 : b < 0.13 ? 0.1 : 1, look = Math.sin(t * 0.45) > 0.75 && run < 0.05 ? -0.8 : 0.5;
+  const b = (t + 0.4) % 3.7, open = happy || (ge === 2 && gs > 0.35) ? 0.1 : b < 0.13 ? 0.1 : 1, look = ge === 1 ? Math.sin(gu * TAU) * 2.4 : Math.sin(t * 0.45) > 0.75 && run < 0.05 ? -0.8 : 0.5;
   eye(c, -1.8, -0.6, 5.5, 7.1, a.iris, open, look); eye(c, 14, -0.6, 4.5, 6.8, a.iris, open, look);
   c.lineCap = 'round'; c.strokeStyle = k === 'rabbit' ? a.lo : k === 'fox' ? a.sock : a.lo; c.lineWidth = 1.7; const lift = air ? -2 : 0;
   c.beginPath(); c.moveTo(-6.5, -9.8 + lift); c.quadraticCurveTo(-3, -12.2 + lift, 0.6, -10.6 + lift); c.moveTo(12, -10.4 + lift); c.quadraticCurveTo(14.5, -11.8 + lift, 17, -9.8 + lift); c.stroke();
   E(c, 8.3, 6, k === 'fox' ? 3 : 2.5, k === 'fox' ? 2.2 : 1.8, a.nose); E(c, 9, 5.2, 0.9, 0.6, 'rgba(255,255,255,.75)');
-  if (air || happy) { c.fillStyle = '#6b1e2c'; c.beginPath(); c.moveTo(4, 9.4); c.quadraticCurveTo(8.3, 10.8, 12.6, 9.4); c.quadraticCurveTo(12, 15.2, 8.3, 15.2); c.quadraticCurveTo(4.6, 15.2, 4, 9.4); c.fill(); E(c, 8.3, 13.6, 2.5, 1.5, '#ff8c96'); }
+  if (air || happy || (ge === 2 && gs > 0.35)) { c.fillStyle = '#6b1e2c'; c.beginPath(); c.moveTo(4, 9.4); c.quadraticCurveTo(8.3, 10.8, 12.6, 9.4); c.quadraticCurveTo(12, 15.2, 8.3, 15.2); c.quadraticCurveTo(4.6, 15.2, 4, 9.4); c.fill(); E(c, 8.3, 13.6, 2.5, 1.5, '#ff8c96'); }
   else { c.strokeStyle = '#5a2830'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(8.3, 8); c.lineTo(8.3, 9.4); c.moveTo(4.2, 9.6); c.quadraticCurveTo(6, 12, 8.3, 9.6); c.quadraticCurveTo(10.6, 12, 12.4, 9.6); c.stroke(); }
   if (k !== 'fox') { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 0.7; for (const s of [-1, 1]) for (const d of [-2, 1.5]) { c.beginPath(); c.moveTo(8.3 + s * 7, 8 + d * 0.5); c.quadraticCurveTo(8.3 + s * 14, 7 + d, 8.3 + s * 20, 8 + d * 2.4); c.stroke(); } }
   if (crown) for (let i = 0; i < 7; i++) {
@@ -231,6 +241,16 @@ function mouse(c, t, o) {
   c.fillStyle = LG(c, -16, -16, 14, -10, '#c8406a', '#ff8fa4'); c.beginPath(); c.moveTo(-15.5, -6); c.quadraticCurveTo(-10, -18, 2, -17); c.quadraticCurveTo(12, -17, 15, -8); c.quadraticCurveTo(0, -14, -15.5, -6); c.fill(); for (const [x, y] of [[-7, -12], [1, -14.6], [8, -13]]) E(c, x, y, 1.1, 1.1, '#fff');
 }
 const petals2 = (c, x, y, col) => { for (let i = 0; i < 5; i++) E(c, x + Math.cos(i * 1.257) * 2, y + Math.sin(i * 1.257) * 2, 1.7, 1.7, col); E(c, x, y, 1.1, 1.1, '#ffe27a'); };
+// Postslak: wandelt met brieven door het dorp
+function snail(c, t, { dir = 1 }) {
+  c.scale(dir, 1); const s = Math.sin(t * 3) * 1.6;
+  c.fillStyle = LG(c, 0, -14, 0, 0, '#f7dcb8', '#dcae94'); c.beginPath(); c.moveTo(-31 - s, 0); c.quadraticCurveTo(-20, -11, 0, -10); c.quadraticCurveTo(13, -11, 15, -24); c.quadraticCurveTo(18, -33, 27, -30); c.quadraticCurveTo(35, -26, 31, -14); c.quadraticCurveTo(29, -1, 23 + s, 0); c.closePath(); c.fill();
+  for (const [x, a] of [[21, -0.14], [28, 0.18]]) { c.strokeStyle = '#eec6a4'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, -28); c.lineTo(x + a * 40, -42 + Math.sin(t * 2 + x)); c.stroke(); E(c, x + a * 40, -43 + Math.sin(t * 2 + x), 4, 4.4, '#fffaf0'); E(c, x + a * 40 + 1, -43 + Math.sin(t * 2 + x), 2, 2.6, '#3a2734'); }
+  E(c, 28, -19, 3, 2, 'rgba(255,120,130,.5)'); c.strokeStyle = '#7a4a44'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(27, -14.5); c.quadraticCurveTo(30, -12.5, 32, -15.5); c.stroke();
+  c.save(); c.translate(-6, -24); c.rotate(Math.sin(t * 3) * 0.04); E(c, 0, 0, 18, 17, LG(c, -14, 14, 12, -14, '#c880a0', '#f4b0b8', '#ffd8c8')); c.strokeStyle = '#d88aa4'; c.lineWidth = 2.8; c.beginPath(); for (let a = 0; a < 13; a += 0.3) c.lineTo(Math.cos(a) * a * 1.12, Math.sin(a) * a * 1.08); c.stroke(); c.restore();
+  // postpet en tas
+  c.fillStyle = '#7fa8dc'; c.beginPath(); c.ellipse(24, -30, 9, 6, -0.1, Math.PI, 0); c.fill(); E(c, 30, -30, 7, 1.8, '#5f88c0'); c.fillStyle = '#e8b870'; c.beginPath(); c.roundRect(-14, -14, 17, 12, 3); c.fill(); c.fillStyle = '#fffaf0'; c.save(); c.translate(-4, -16); c.rotate(-0.2); c.fillRect(-6, -5, 11, 8); E(c, 0, -1, 1.6, 1.4, '#f08aa0'); c.restore();
+}
 // Mopperwolk: 'mood' grumpy, tired of happy; getekend rond (0,-45)
 function cloud(c, t, { mood = 'happy', laugh = 0 }) {
   const glad = mood === 'happy' || laugh > 0, p = mood === 'happy' ? ['#ffffff', '#f4ecff', '#c8b8f0'] : ['#c8d0ea', '#8c98c4', '#4c5488'];
@@ -245,5 +265,5 @@ function cloud(c, t, { mood = 'happy', laugh = 0 }) {
   if (mood === 'grumpy' && !glad) { c.beginPath(); c.moveTo(-20, -13); c.lineTo(-5, -8); c.moveTo(20, -13); c.lineTo(5, -8); c.stroke(); }
   c.lineWidth = 2; c.beginPath(); if (glad) { c.fillStyle = '#6b1e3c'; c.moveTo(-7, 10); c.quadraticCurveTo(0, 12, 7, 10); c.quadraticCurveTo(6, 19, 0, 19); c.quadraticCurveTo(-6, 19, -7, 10); c.fill(); } else if (mood === 'tired') { c.ellipse(0, 13, 3.4, 3, 0, 0, TAU); c.stroke(); } else { c.moveTo(-7, 15); c.quadraticCurveTo(0, 9, 7, 15); c.stroke(); }
 }
-export function drawNpc(c, id, x, y, t, o = {}) { stage(c, x, y, (b) => (id === 'owl' ? owl(b, t) : id === 'shade' ? shade(b, t, o) : id === 'mouse' ? mouse(b, t, o) : id === 'cloud' ? cloud(b, t, o) : hog(b, t))); }
+export function drawNpc(c, id, x, y, t, o = {}) { stage(c, x, y, (b) => (id === 'owl' ? owl(b, t) : id === 'shade' ? shade(b, t, o) : id === 'mouse' ? mouse(b, t, o) : id === 'cloud' ? cloud(b, t, o) : id === 'snail' ? snail(b, t, o) : hog(b, t))); }
 export const FIG = { S, BW, BH, OX, OY };

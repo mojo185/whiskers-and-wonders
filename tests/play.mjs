@@ -80,8 +80,8 @@ await hop('ArrowLeft', 430); s = await st(p); check(s.y === 190, `op tak (y=${s.
 await hop('ArrowLeft', 560); await walk(750); s = await st(p); check(s.crownFound, `geheim gevonden (x=${Math.round(s.x)} y=${s.y})`);
 await shot('4-geheim');
 await walk(1400);
-await walk(1780, [1488]);
-await p.waitForTimeout(700); s = await st(p); check(s.x > 1690 && s.y === 430, `vijver over via de steen (x=${Math.round(s.x)} y=${Math.round(s.y)})`);
+await walk(1800, [1440, 1625]);
+await p.waitForTimeout(700); s = await st(p); check(s.x > 1760 && s.y === 430, `vijver over via de steen (x=${Math.round(s.x)} y=${Math.round(s.y)})`);
 await walk(1850); await key('KeyE'); await closeDialog();
 // puzzel: eerst fout, dan goed
 const mush = { star: 2160, leaf: 2260, drop: 2360 };
@@ -102,7 +102,7 @@ await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboa
 s = await st(p); check(s.wings && s.dialog, 'windbloem geeft vleugels met uitleg'); await closeDialog();
 await walk(3335); await hop('ArrowRight', 400); s = await st(p); check(s.y === 430 && s.x < 3360, `gewone sprong komt niet over de muur (x=${Math.round(s.x)})`);
 await dbl('ArrowRight', 380); s = await st(p); check(s.y === 235, `dubbele sprong komt op de muur (y=${s.y})`);
-await walk(3560); await p.waitForTimeout(400); await walk(3602); await dbl('ArrowRight', 700); s = await st(p); check(s.x > 3870 && s.y === 430, `over de brede vijver (x=${Math.round(s.x)})`);
+await walk(3560); await p.waitForTimeout(400); await walk(3585); await dbl('ArrowRight', 800); s = await st(p); check(s.x > 3900 && s.y === 430, `over de brede vijver (x=${Math.round(s.x)})`);
 // schaduwbolletje
 const sh = () => p.evaluate(() => { const b = window.__ww.world.shade; return { x: b.x, mode: b.mode, tickles: b.tickles, friend: b.friend, bumps: window.__ww.world.bumps }; });
 const before = (await st(p)).sparks.length; let modes = new Set();
