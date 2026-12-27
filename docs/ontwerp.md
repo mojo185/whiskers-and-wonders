@@ -4,9 +4,9 @@
 - **Webgame (HTML, Canvas, JavaScript) in plaats van Godot** (gekozen door de opdrachtgever). Eén codebasis voor Android, iOS en computer via GitHub Pages; geen build-stap en geen externe bibliotheken.
 - **2.5D zijaanzicht** met parallaxlagen; camera volgt vloeiend.
 - **Drie diertjes** (vosje, katje, konijntje) met dezelfde mogelijkheden.
-- **Tekenstijl in proef:** "zacht" (Instellingen, Tekenstijl): pastel prentenboek, grote bladvormen, lila schemering, eenvoudige ogen, rustmomenten en dorpsleven. De eerste stijl blijft standaard tot de keuze valt; daarna de andere verwijderen.
+- **Tekenstijl (gekozen door de opdrachtgever):** zacht prentenboek. Pastel, ronde bladvormen, lila schemering, eenvoudige ogen, rustmomenten, dorpsleven, vogels die opvliegen. Sfeer geïnspireerd door Bluey, het boek Wens en De Smurfen; eigen figuren en vormen, niets nagetekend.
 - **Beekjes:** steen op de landingsplek van een sprong vanaf de rand. Zonder springen val je; elke sprong heeft ruim 0,5 s speling, bij kort én lang drukken. De brede vijver kan ook met één vlindersprong.
-- **Beeldstijl:** geschilderd sprookjesbos. Vóór het herstel koel maanlicht; het diertje draagt een kring van kleur mee die groeit met elk lichtje. Bij de Hartboom rolt de kleur als een golf over het hele beeld.
+- **Kleur als beloning:** het diertje draagt een kring van kleur mee die groeit met elk lichtje. Bij de Hartboom rolt de kleur als een golf over het hele beeld.
 - Vereist WebGL2 (iOS 15+, gangbare Android-browsers). De resolutie zakt vanzelf als het toestel het niet bijhoudt; *Zuinige beelden* zet gloed en mist uit.
 - Beelden en geluid worden door de code gemaakt. Figuren spreken standaard een zachte fantasietaal; de toestelstem is een keuze bij Instellingen. Echte Nederlandse stemmen vragen opnames of een spraakdienst.
 

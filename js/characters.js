@@ -4,9 +4,9 @@ export const ANIMALS = {
   cat:    { name: 'Katje',     hi: '#c3c4ea', body: '#8f8fc4', lo: '#54508c', light: '#fbf7ff', lightLo: '#cfc6ea', sock: '#fbf7ff', inner: '#f3a4b8', iris: ['#7ff0c8', '#1b8f86'], scarf: ['#ff7f9e', '#b83268'], nose: '#e8748c' },
   rabbit: { name: 'Konijntje', hi: '#fff0da', body: '#eccba4', lo: '#b98660', light: '#fffaf2', lightLo: '#ecd5bd', sock: '#fffaf2', inner: '#f6a9a4', iris: ['#b99bff', '#5a3aa8'], scarf: ['#ffd15a', '#d98420'], nose: '#e58484' },
 };
-let SOFT = false;
 const mixHex = (a, b, k) => { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return '#' + [0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * k).toString(16).padStart(2, '0')).join(''); };
-export function setSoft(on) { if (!on || SOFT) return; SOFT = true; for (const a of Object.values(ANIMALS)) { a.body = mixHex(a.body, '#ffe6d6', 0.16); a.hi = mixHex(a.hi, a.body, 0.55); a.lo = mixHex(a.lo, a.body, 0.5); a.lightLo = mixHex(a.lightLo, a.light, 0.45); a.sock = mixHex(a.sock, a.body, 0.18); a.scarf = [mixHex(a.scarf[0], '#ffffff', 0.12), mixHex(a.scarf[1], a.scarf[0], 0.45)]; } }
+// zachtere tussentinten: vlakker, als in een prentenboek
+for (const a of Object.values(ANIMALS)) { a.body = mixHex(a.body, '#ffe6d6', 0.16); a.hi = mixHex(a.hi, a.body, 0.55); a.lo = mixHex(a.lo, a.body, 0.5); a.lightLo = mixHex(a.lightLo, a.light, 0.45); a.sock = mixHex(a.sock, a.body, 0.18); a.scarf = [mixHex(a.scarf[0], '#ffffff', 0.12), mixHex(a.scarf[1], a.scarf[0], 0.45)]; }
 const TAU = Math.PI * 2, S = 2.5, BW = 312, BH = 312, OX = 62, OY = 112;
 const mk = () => { const c = document.createElement('canvas'); c.width = BW; c.height = BH; return c; };
 let buf, rim;
@@ -22,28 +22,19 @@ function stage(c, x, y, paint) {
   b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, BW, BH);
   b.setTransform(S, 0, 0, S, OX * S, OY * S);
   paint(b);
-  b.globalCompositeOperation = 'source-atop'; b.fillStyle = SOFT ? LG(b, 26, -86, -22, 0, 'rgba(255,246,226,.16)', 'rgba(255,230,214,0)', 'rgba(120,84,150,.16)') : LG(b, 26, -86, -22, 0, 'rgba(255,238,170,.26)', 'rgba(255,220,170,0)', 'rgba(52,26,96,.34)'); b.fillRect(-OX, -OY, 130, 130);
+  b.globalCompositeOperation = 'source-atop'; b.fillStyle = LG(b, 26, -86, -22, 0, 'rgba(255,246,226,.16)', 'rgba(255,230,214,0)', 'rgba(120,84,150,.16)'); b.fillRect(-OX, -OY, 130, 130);
   r.globalCompositeOperation = 'source-over'; r.clearRect(0, 0, BW, BH); r.drawImage(buf, 0, 0);
   r.globalCompositeOperation = 'destination-out'; r.drawImage(buf, -3.5, 3.9);
   r.globalCompositeOperation = 'source-in'; r.fillStyle = '#fff0b8'; r.fillRect(0, 0, BW, BH);
-  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-atop'; b.globalAlpha = SOFT ? 0.2 : 0.72; b.drawImage(rim, 0, 0);
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-atop'; b.globalAlpha = 0.2; b.drawImage(rim, 0, 0);
   b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
   c.drawImage(buf, x - OX, y - OY, BW / S, BH / S);
 }
 
 function eye(c, x, y, rx, ry, iris, open, look = 0) {
   if (open < 0.25) { c.strokeStyle = '#2a1520'; c.lineWidth = 1.9; c.lineCap = 'round'; c.beginPath(); c.arc(x, y - 1.5, rx * 0.95, 0.25, Math.PI - 0.25); c.stroke(); return; }
-  if (SOFT) { // eenvoudig prentenboekoog: donkere ovaal, een glimlicht en een zachte gloed onderin
-    const X = x + look * 0.7, a = rx * 0.82, b = ry * 0.86 * open; E(c, X, y, a, b, '#3a2734'); c.save(); c.beginPath(); c.ellipse(X, y, a, b, 0, 0, TAU); c.clip(); E(c, X, y + ry * 0.62, a * 0.9, ry * 0.42, mixHex(iris[1], '#3a2734', 0.25)); c.restore(); E(c, X + a * 0.3, y - b * 0.42, a * 0.34, b * 0.27, '#fff'); return; }
-  E(c, x, y, rx + 0.7, (ry + 0.7) * open, '#25121d');
-  c.save(); c.beginPath(); c.ellipse(x, y, rx, ry * open, 0, 0, TAU); c.clip();
-  E(c, x + look, y + 0.8, rx * 0.95, ry, LG(c, 0, y - ry, 0, y + ry, '#2b1420', iris[1], iris[0]));
-  E(c, x + look + 0.2, y + 0.2, rx * 0.5, ry * 0.56, '#1a0b14');
-  E(c, x + look - rx * 0.05, y + ry * 0.62, rx * 0.55, ry * 0.22, 'rgba(255,255,255,.4)');
-  c.restore();
-  E(c, x + look + rx * 0.32, y - ry * 0.4 * open, rx * 0.4, ry * 0.32, '#fff');
-  E(c, x + look - rx * 0.4, y + ry * 0.3, rx * 0.17, ry * 0.14, '#fff');
-  c.strokeStyle = '#25121d'; c.lineWidth = 1.5; c.lineCap = 'round'; c.beginPath(); c.ellipse(x, y, rx + 0.6, (ry + 0.6) * open, 0, Math.PI * 1.08, Math.PI * 1.9); c.stroke();
+  // eenvoudig prentenboekoog: donkere ovaal, een glimlicht en een zachte gloed onderin
+    const X = x + look * 0.7, a = rx * 0.82, b = ry * 0.86 * open; E(c, X, y, a, b, '#3a2734'); c.save(); c.beginPath(); c.ellipse(X, y, a, b, 0, 0, TAU); c.clip(); E(c, X, y + ry * 0.62, a * 0.9, ry * 0.42, mixHex(iris[1], '#3a2734', 0.25)); c.restore(); E(c, X + a * 0.3, y - b * 0.42, a * 0.34, b * 0.27, '#fff');
 }
 
 function tail(c, k, a, t, run, vy) {
@@ -83,7 +74,7 @@ function ear(c, k, a, x, y, rot, far) {
 // stap van één pootje: opgetild naar voren, op de grond naar achteren
 export const footAt = (q, run) => [-Math.cos(q) * 14 * run, -Math.max(0, Math.sin(q)) * 9 * run];
 // rustmomenten: 1 rondkijken, 2 uitrekken, 3 huppelwiebel
-function gesture(idle) { if (!SOFT || idle < 2.2) return [0, 0]; const u = (idle - 2.2) % 11; return u < 3 ? [1, u / 3] : u > 4.2 && u < 6.4 ? [2, (u - 4.2) / 2.2] : u > 7.8 && u < 9.2 ? [3, (u - 7.8) / 1.4] : [0, 0]; }
+function gesture(idle) { if (idle < 2.2) return [0, 0]; const u = (idle - 2.2) % 11; return u < 3 ? [1, u / 3] : u > 4.2 && u < 6.4 ? [2, (u - 4.2) / 2.2] : u > 7.8 && u < 9.2 ? [3, (u - 7.8) / 1.4] : [0, 0]; }
 function paintAnimal(c, k, t, o) {
   const [ge, gu] = gesture(o.idle || 0), gs = Math.sin(gu * Math.PI);
   const a = ANIMALS[k], { run, air, vy, face, crown, squash, happy } = o;
@@ -91,7 +82,7 @@ function paintAnimal(c, k, t, o) {
   const bob = air ? 0 : run > 0.05 ? Math.abs(Math.sin(ph)) * 3.2 * run : breath * 0.7;
   const st = air ? Math.max(-0.07, Math.min(0.13, -vy / 4600)) : -squash;
   if (ge === 2) c.scale(1 - gs * 0.07, 1 + gs * 0.13); if (ge === 3) { c.translate(0, -Math.abs(Math.sin(gu * Math.PI * 3)) * 5); c.rotate(Math.sin(gu * Math.PI * 6) * 0.07); }
-  c.scale(face * (1 - st * (SOFT ? 1.2 : 0.7)), 1 + st * (SOFT ? 1.5 : 1));
+  c.scale(face * (1 - st * (1.2)), 1 + st * (1.5));
   c.rotate(air ? Math.max(-0.12, Math.min(0.16, vy / 4000)) : run * 0.09);
   const feet = [0, 1].map((i) => {
     if (air) return up ? [[-8, -2], [7, -8]][i] : [[-9, -5], [9, -3]][i];

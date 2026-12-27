@@ -16,7 +16,7 @@ export function createWorld(save, hooks) {
   Object.assign(state, {
     mirrors: save.mirrors ? [...LEVEL.light.goal] : [...LEVEL.light.start], angles: null, beam: [], gate: save.mirrors ? 0 : 1, lightTime: 0, lightHint: -1,
     acorn: { x: save.mill ? LEVEL.mill.bowl : LEVEL.mill.acorn, spin: 0, v: 0 }, mill: save.mill ? 1 : 0, wheel: 0, elevator: { ...LEVEL.mill.lift, y: LEVEL.mill.lift.low, kind: 'lift', t: 0 },
-    cave: 0, trailT: 0, cloud: { x: LEVEL.tree.x, y: LEVEL.cloud.up, mode: save.cloud ? 'happy' : 'sleep', time: 0, hits: 0, bumps: 0, left: 0, aim: [], drops: [], laugh: 0 },
+    cave: 0, trailT: 0, cloud: { x: LEVEL.tree.x - (save.cloud ? 330 : 0), y: LEVEL.cloud.up, mode: save.cloud ? 'happy' : 'sleep', time: 0, hits: 0, bumps: 0, left: 0, aim: [], drops: [], laugh: 0 },
   });
   state.angles = state.mirrors.map((m) => (m ? 1 : -1));
   setHappy(save.restored);
@@ -158,7 +158,7 @@ export function createWorld(save, hooks) {
     if (save.restored) return;
     const c = state.cloud, C = LEVEL.cloud, to = (x, y, k) => { c.x += (x - c.x) * Math.min(1, dt * k); c.y += (y - c.y) * Math.min(1, dt * k); }, go2 = (m) => { c.mode = m; c.time = 0; };
     c.time += dt; c.laugh = Math.max(0, c.laugh - dt); const here = p.x > C.from - 60 && p.x < C.to + 80, px = Math.max(C.from, Math.min(C.to, p.x));
-    if (c.mode === 'happy') { to(LEVEL.tree.x - 300 + Math.sin(state.t * 0.5) * 30, 190 + Math.sin(state.t * 1.3) * 12, 1.2); return; }
+    if (c.mode === 'happy') { to(LEVEL.tree.x - 330 + Math.sin(state.t * 0.5) * 30, 190 + Math.sin(state.t * 1.3) * 12, 1.2); return; }
     if (c.mode === 'sleep') { to(LEVEL.tree.x, C.up, 1); if (p.x > C.from + 40 && p.ground) { go2('rise'); state.seenCloud || hooks.talk('cloud', 'Mopperwolk', TALK.cloudStart); state.seenCloud = true; p.vx = 0; } return; }
     if (!here) { c.drops = []; c.aim = []; go2('sleep'); return; }
     if (c.mode === 'rise') { to(px, C.up, 2); if (c.time > 1.4) { c.left = 2 + (c.hits > 0 ? 1 : 0); go2('aim'); c.aim = null; } }

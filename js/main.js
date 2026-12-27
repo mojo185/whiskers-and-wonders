@@ -15,7 +15,7 @@ initAudio(settings);
 
 // een wereld op de achtergrond van het hoofdmenu
 const demo = createWorld({ ...store.newSave('fox'), restored: true, bridge: true, cloud: true, mirrors: true, mill: true }, { save() {}, talk() {}, toast() {}, restored() {} });
-setHappy(false);
+setHappy(false); demo.cloud.x = -900; // wolk niet achter de titel
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -157,8 +157,7 @@ function settingsMenu(back, focus = 0) {
     { label: `👻 Knoppen zichtbaar: ${{ 0.4: 'weinig', 0.75: 'gewoon', 1: 'veel' }[settings.alpha]}`, go: change('alpha', [0.4, 0.75, 1], 4) },
     { label: `🐢 Zuinige beelden: ${settings.lowQuality ? 'aan' : 'uit'}`, go: change('lowQuality', [false, true], 5) },
   ];
-  items.push({ label: `🎨 Tekenstijl: ${settings.stijl === 'zacht' ? 'zacht (proef)' : 'eerste'}`, go: () => { settings.stijl = settings.stijl === 'zacht' ? 'eerst' : 'zacht'; store.saveSettings(settings); persist(); location.reload(); } });
-  items.push({ label: `📊 Snelheid tonen: ${settings.fps ? 'aan' : 'uit'}`, go: change('fps', [false, true], 7) });
+  items.push({ label: `📊 Snelheid tonen: ${settings.fps ? 'aan' : 'uit'}`, go: change('fps', [false, true], 6) });
   if (document.documentElement.requestFullscreen) items.push({ label: '⛶ Volledig scherm', go: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) });
   items.push({ label: '↩ Terug', go: back });
   showMenu({ title: 'Instellingen', items, back, focus });
@@ -229,7 +228,7 @@ function frame(now) {
 }
 async function boot() {
   resize(); setupTouch();
-  try { await initRender(canvas, (u) => { $('bar').style.width = `${u * 100}%`; }, new URLSearchParams(location.search).get('stijl') || settings.stijl); }
+  try { await initRender(canvas, (u) => { $('bar').style.width = `${u * 100}%`; }); }
   catch (e) { console.warn('[beeld]', e); $('loadText').textContent = 'Dit toestel kan de beelden niet tonen. Werk de browser bij of probeer een ander toestel.'; return; }
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 900);
   resize(); mainMenu(); requestAnimationFrame(frame); window.__ww.ready = true;

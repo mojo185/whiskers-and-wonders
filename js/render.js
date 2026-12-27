@@ -1,6 +1,6 @@
 // Bouwt elk beeld op uit lagen: lucht, bergen, bossen, wereld, water, voorgrond en licht.
 import { LEVEL } from './level.js';
-import { drawAnimal, drawNpc, setSoft, FIG } from './characters.js';
+import { drawAnimal, drawNpc, FIG } from './characters.js';
 import { createGL } from './gl.js';
 import { loadArt, glyphSprite } from './art.js';
 
@@ -10,16 +10,15 @@ const SUN = [0.71, 96], FIXED = new URLSearchParams(location.search).has('vast')
 const rnd = (i) => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
 const smooth = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 const rgbCache = {}; const rgb = (h) => (rgbCache[h] ||= (() => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; })());
-let soft = false, still = 0;
+let still = 0;
 let G, A, canvas, figs = {}, glyphs = {}, cssW = 1, cssH = 1, dpr = 1, q = 1, fast = 0, prev = 0, ready = false;
 
-export async function initRender(cv, onProgress, style = 'eerst') {
-  soft = style === 'zacht'; setSoft(soft);
+export async function initRender(cv, onProgress) {
   canvas = cv; G = createGL(cv);
   if (!G) throw new Error('webgl2');
-  A = await loadArt(G, onProgress, soft); figs = {}; glyphs = {}; ready = true; size();
+  A = await loadArt(G, onProgress); figs = {}; glyphs = {}; ready = true; size();
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = false; }, { once: true });
-  cv.addEventListener('webglcontextrestored', () => initRender(cv, null, style), { once: true });
+  cv.addEventListener('webglcontextrestored', () => initRender(cv), { once: true });
 }
 export function setSize(w, h, d) { cssW = w; cssH = h; dpr = d; size(); }
 // het scherm blijft scherp; alleen de wereld erachter krijgt een beweeglijke resolutie
@@ -43,7 +42,7 @@ function put(s, x, y, o = {}) {
   const cs = rot ? Math.cos(rot) : 1, sn = rot ? Math.sin(rot) : 0, ls = l + sway, rs = r + sway;
   v[0] = x + ls * cs - t * sn; v[1] = y + ls * sn + t * cs; v[2] = x + rs * cs - t * sn; v[3] = y + rs * sn + t * cs;
   v[4] = x + r * cs - b * sn; v[5] = y + r * sn + b * cs; v[6] = x + l * cs - b * sn; v[7] = y + l * sn + b * cs;
-  const c = tint || WHITE; G.quad(s.t, v, s.uv || FULL, c[0], c[1], c[2], a, soft ? fog * 0.86 : fog, blur, solid);
+  const c = tint || WHITE; G.quad(s.t, v, s.uv || FULL, c[0], c[1], c[2], a, fog * 0.86, blur, solid);
 }
 const land = LEVEL.solids.filter((g) => !g.block && !g.hidden).sort((a, b) => a.x - b.x), PONDS = land.slice(1).map((g, i) => [land[i].x + land[i].w, g.x]);
 const VERT = new Float32Array(8), WHITE = [1, 1, 1], FULL = [0, 0, 1, 1]; let vx0 = 0, vx1 = 0;
@@ -53,12 +52,27 @@ function each(cam, w, f, gap, fn) { const off = cam * f; for (let i = Math.floor
 function figure(id, x, y, paint, k = 1.14) { let f = figs[id]; if (!f) { const cv = document.createElement('canvas'); cv.width = FIG.BW; cv.height = FIG.BH; f = figs[id] = { cv, c: cv.getContext('2d'), t: null, w: FIG.BW / FIG.S, h: FIG.BH / FIG.S, ax: FIG.OX, ay: FIG.OY }; f.c.scale(FIG.S, FIG.S); } if (x < vx0 - 90 || x > vx1 + 90) return; // bijfiguren hoeven maar elk derde beeld opnieuw getekend te worden
   f.n = (f.n ?? id.length) + 1; if (!f.t || id === 'hero' || (id === 'shadeling' && f.n % 2) || f.n % 3 === 0) { f.c.clearRect(0, 0, 200, 200); paint(f.c, FIG.OX, FIG.OY); if (f.t) G.update(f.t, f.cv); else f.t = G.texture(f.cv, { mip: false }); } put(f, x, y, { k }); }
 
+const DECO = [['tent', 300, 1, 1], ['arrow', 640, 1, 1], ['birdhouse', 1160, 1, 1], ['log', 1255, 0.9, 1], ['picnic', 3010, 1, 1], ['arrow', 3290, 0.9, 1], ['birdhouse', 4010, 1, -1], ['log', 4440, 0.9, -1], ['arrow', 5075, 0.95, 1], ['birdhouse', 5190, 0.9, 1], ['picnic', 6480, 1, -1], ['log', 6600, 1, 1], ['arrow', 7050, 1, 1], ['tent', 7760, 0.9, -1]];
+// vogels scharrelen rond, vliegen op als je dichtbij komt en keren later terug
+const FLOCK = [230, 420, 575, 1110, 1230, 2990, 3035, 3300, 4300, 4460, 5120, 5165, 6420, 6520, 6565, 7090, 7700, 7830].map((x, i) => ({ x, k: i % 3, up: -99, d: 1 }));
+function birds(p, t) {
+  for (const b of FLOCK) {
+    if (b.x < vx0 - 500 || b.x > vx1 + 500) { b.up = -99; continue; }
+    if (b.up > t) b.up = -99;
+    const u = t - b.up; if (u > 9 && Math.abs(p.x - b.x) < 95 && p.y > 330 && Math.abs(p.vx) > 30) { b.up = t; b.d = p.x < b.x ? 1 : -1; continue; }
+    if (u < 2.6) { const e = u * u * 60 + u * 60; put(A[`bird${b.k}${Math.floor(t * 11 + b.x) % 2 + 1}`], b.x + b.d * u * 170, 428 - e, { flip: b.d }); continue; }
+    if (u < 7.4) continue;
+    if (u < 9) { const v = (9 - u) / 1.6; put(A[`bird${b.k}${Math.floor(t * 9 + b.x) % 2 + 1}`], b.x - b.d * v * 260, 428 - v * v * 260, { flip: b.d }); continue; }
+    const h = Math.max(0, Math.sin(t * 2.3 + b.x)) > 0.86 ? Math.abs(Math.sin(t * 14)) * 7 : 0, peck = Math.sin(t * 1.1 + b.x * 0.7) > 0.7 ? 0.5 * Math.abs(Math.sin(t * 8)) : 0, fl = Math.sin(t * 0.4 + b.x) > 0 ? 1 : -1;
+    put(A[`bird${b.k}0`], b.x, 429 - h, { flip: fl, rot: peck * fl });
+  }
+}
 export function render(state, w, settings) {
   if (!ready || window.__ww.draw === false) return; adapt(performance.now());
   const { cam, camY, t, s, player, fx, bloom } = state, low = settings.lowQuality || calm, H = cssH / (cssW / w), top = VIEW_H - H;
   const z = state.zoom || 1, fxp = Math.max(0, Math.min(w, player.x - cam)), fy = 450, lift = (state.lift || 0), toX = (x) => (x - fxp) * z + fxp, toY = (y) => (y - fy) * z + fy - lift, U = (x) => toX(x) / w, V = (y) => (VIEW_H - toY(y)) / H;
   const base = [2 * z / w, -2 * z / H, 2 * (fxp - fxp * z) / w - 1, 2 * (VIEW_H - fy + fy * z + lift) / H - 1];
-  G.begin(base, soft ? [0.8, 0.91, 0.93] : [0.66, 0.89, 0.86]); vx0 = 0; vx1 = w;
+  G.begin(base, [0.8, 0.91, 0.93]); vx0 = 0; vx1 = w;
   // kleurgolf vanuit de Hartboom
   const tr = LEVEL.tree, full = bloom >= 1 ? 1 : 0, waveW = bloom > 0 && !full ? Math.pow(bloom, 1.5) * 2300 : 0;
   const heroR = 105 + s.sparks.length * 9 + (s.bridge ? 25 : 0) + (s.seed ? 40 : 0) + (s.cloud ? 120 : state.cloud.hits * 45);
@@ -73,30 +87,32 @@ export function render(state, w, settings) {
   each(cam, w, 0.1, 620, (x, i) => put(A['isle' + ((i % 2) + 2) % 2], x + 120, 175 + rnd(i + 4) * 60 + Math.sin(t * 0.45 + i) * 7 + Y(0.1), { k: 0.72 + rnd(i) * 0.25, fog: 0.26 }));
   if (!low) each(cam - t * 10, w, 0.12, 420, (x, i) => put(A.mist, x, 400 + Y(0.12), { kx: 1.7, ky: 1.2, a: 0.6, tint: [1, 0.96, 0.86] }));
   const T3 = ['treeB', 'treeA', 'treeB', 'treeC'];
-  each(cam, w, 0.2, soft ? 175 : 105, (x, i) => put(A[T3[((i % 4) + 4) % 4]], x, 476 + Y(0.2), { k: 0.5 + rnd(i + 2) * 0.22, fog: 0.72, blur: 0.8 }));
+  each(cam, w, 0.2, 175, (x, i) => put(A[T3[((i % 4) + 4) % 4]], x, 476 + Y(0.2), { k: 0.5 + rnd(i + 2) * 0.22, fog: 0.72, blur: 0.8 }));
   each(cam - t * 14, w, 0.24, 380, (x) => put(A.mist, x, 440 + Y(0.24), { kx: 1.6, ky: 1.5, a: 0.75, tint: [0.92, 1, 0.94] }));
-  each(cam, w, 0.36, soft ? 340 : 210, (x, i) => put(A[T3[(((i * 3) % 4) + 4) % 4]], x, 486 + Y(0.36), { k: 0.74 + rnd(i + 8) * 0.26, fog: 0.46, blur: 0.4, sway: wind(i, 3), flip: rnd(i + 1) > 0.5 ? 1 : -1 }));
+  each(cam, w, 0.36, 340, (x, i) => put(A[T3[(((i * 3) % 4) + 4) % 4]], x, 486 + Y(0.36), { k: 0.74 + rnd(i + 8) * 0.26, fog: 0.46, blur: 0.4, sway: wind(i, 3), flip: rnd(i + 1) > 0.5 ? 1 : -1 }));
   G.farDone(); // alles hierboven is mistig en ver: halve resolutie volstaat
   // schuine zonnebundels tussen de bomen
   if (!low) for (let i = 0; i < 7; i++) { const x = ((i * 190 - cam * 0.3) % (w + 300) + w + 300) % (w + 300) - 60, a = (0.1 + 0.07 * Math.sin(t * 0.5 + i * 2)) * (0.6 + bloom * 0.6); put(A.glow, x - 70, 230, { kx: 0.55 + rnd(i) * 0.5, ky: 5.4, rot: 0.42, tint: [1, 0.9, 0.62], a, solid: 0 }); }
   each(cam - t * 20, w, 0.45, 430, (x) => put(A.mist, x, 452 + Y(0.45), { kx: 1.7, ky: 1.3, a: 0.6, tint: [0.86, 1, 0.92] }));
-  each(cam, w, 0.6, soft ? 520 : 330, (x, i) => { const g = rnd(i + 31) > 0.55; put(g ? A.giant : A[i % 2 ? 'treeA' : 'treeC'], x, 480 + Y(0.6), { k: g ? 0.86 : 0.95 + rnd(i) * 0.2, fog: 0.2, sway: g ? 0 : wind(i, 5), flip: rnd(i + 6) > 0.5 ? 1 : -1 }); });
-  each(cam, w, 0.7, soft ? 215 : 150, (x, i) => put(A[['bushA', 'bushC', 'bushB', 'bushA'][((i % 4) + 4) % 4]], x, 452 + Y(0.7), { k: 0.9 + rnd(i + 3) * 0.5, fog: 0.13, sway: wind(i, 3) }));
+  each(cam, w, 0.6, 520, (x, i) => { const g = rnd(i + 31) > 0.55; put(g ? A.giant : A[i % 2 ? 'treeA' : 'treeC'], x, 480 + Y(0.6), { k: g ? 0.86 : 0.95 + rnd(i) * 0.2, fog: 0.2, sway: g ? 0 : wind(i, 5), flip: rnd(i + 6) > 0.5 ? 1 : -1 }); });
+  each(cam, w, 0.7, 215, (x, i) => put(A[['bushA', 'bushC', 'bushB', 'bushA'][((i % 4) + 4) % 4]], x, 452 + Y(0.7), { k: 0.9 + rnd(i + 3) * 0.5, fog: 0.13, sway: wind(i, 3) }));
   strip(A.bank, cam * 0.82, 0, w, 446 + Y(0.82), { fog: 0.05 });
   if (!low) for (let i = 0; i < 46; i++) { const d = 0.3 + rnd(i) * 0.6, span = w + 80, x = ((rnd(i + 9) * span * 3 + Math.sin(t * 0.5 + i) * 30 - cam * d) % span + span) % span - 40, y = 190 + rnd(i + 17) * 260 + Math.sin(t * 0.8 + i * 2) * 18, p = Math.pow(Math.max(0, Math.sin(t * (0.7 + rnd(i + 2)) + i * 3)), 2); light(x, y, 5 + d * 7, i % 3 ? [1, 0.92, 0.5] : [0.55, 1, 0.9], p * 0.9, 0.35); }
 
   // --- de wereld zelf ---
   const wv = [base[0], base[1], base[2] - cam * base[0], base[3] - camY * base[1]]; G.setView(wv); vx0 = cam; vx1 = cam + w;
-  if (soft && vx1 > 1700 && vx0 < 2560) { // dorpsleven: schoorstenen, hekjes en was aan de lijn
+  if (vx1 > 1700 && vx0 < 2560) { // dorpsleven: schoorstenen, hekjes en was aan de lijn
     LEVEL.houses.forEach((x, i) => put(A.chimney, x + 40, i === 1 ? 276 : 262, { rot: 0.06 }));
     for (const x of [1888, 2068, 2310]) put(A.fence, x, 434);
   }
   LEVEL.houses.forEach((x, i) => { put(A['house' + i % 3], x, 432, { k: i === 1 ? 0.86 : 1, flip: i % 2 ? -1 : 1 }); for (let j = 0; j < 4; j++) { const u = (t * 0.16 + j / 4 + i * 0.3) % 1; put(A.glow, x + 34 + Math.sin(u * 5 + i) * 9, 236 - u * 80, { k: 0.12 + u * 0.34, tint: [0.95, 0.95, 1], a: 0.3 * (1 - u), solid: 0.6 }); } G.setKeep(1); const hk = i === 1 ? 0.86 : 1, hf = i % 2 ? -1 : 1; for (const [wx, wy, r] of [[24, -52, 26], [-24, -78, 21], [9, -140, 25]]) light(x + wx * hk * hf, 432 + wy * hk, r + Math.sin(t * 3 + wx) * 1.2, [1, 0.74, 0.3], 0.8, 0.75); G.setKeep(0); });
-  if (soft && vx1 > 1700 && vx0 < 2560) {
+  if (vx1 > 1700 && vx0 < 2560) {
     const a = 1826, b = 1938, y = 326; for (const x of [a, b]) put(A.pole, x, 434); for (let i = 0; i < 10; i++) { const u = (i + 0.5) / 10; put(A.glow, a + (b - a) * u, y + 4 + Math.sin(u * Math.PI) * 7, { kx: 0.13, ky: 0.022, tint: [0.98, 0.94, 0.9], rot: Math.cos(u * Math.PI) * 0.2 }); }
     [0, 1, 2].forEach((k) => { const u = 0.2 + k * 0.3; put(A['cloth' + [0, 3, 1][k]], a + (b - a) * u, y + 5 + Math.sin(u * Math.PI) * 7, { k: 0.86, rot: Math.sin(t * 1.6 + k) * 0.09 + 0.04, sway: 0 }); });
   }
   G.setKeep(1); for (const x of [1330, 1790, 2215, 2470, 2935, 3270, 3945, 4470, 5110, 6260, 7110]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1330 ? 1 : -1 }); light(x + (x === 2470 || x === 1330 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
+  // aankleding langs het pad
+  G.setKeep(0.4); for (const [n, x, k, fl] of DECO) if (x > vx0 - 120 && x < vx1 + 120) put(A[n], x, 433, { k, flip: fl }); G.setKeep(0);
   // Hartboom
   const pulse = 1 + Math.max(0, Math.sin(t * (s.restored ? 2.6 : 1.3))) * 0.07;
   if (bloom > 0) light(tr.x, 200, 330, [1, 0.62, 0.72], Math.min(1, bloom * 2) * 0.3);
@@ -109,7 +125,7 @@ export function render(state, w, settings) {
   put(A.giant, 664, 436, { k: 0.8, kx: 0.62 }); put(A.hollow, 778, 104, { sway: wind(1, 2) }); light(770, 118, 120, gold, 0.28 * (1 - state.cover));
   // grond
   for (const g of LEVEL.solids) if (!g.block && !g.hidden) { const a = Math.max(vx0 - 2, g.x), b = Math.min(vx1 + 2, g.x + g.w); if (b > a) strip(A.ground, 0, a, b, g.y, {}); for (const [x, f] of [[g.x, -1], [g.x + g.w, 1]]) if (x > 0 && x < LEVEL.width) put(A.cliff, x, g.y, { flip: f }); }
-  G.setKeep(0.5); for (const g of LEVEL.solids) if (g.block) put(A[g.block], g.x, g.y);
+  G.setKeep(0.8); for (const g of LEVEL.solids) if (g.block) put(A[g.block], g.x, g.y);
   for (const p of LEVEL.ledges) { const mx = p.x + p.w / 2, on = Math.abs(player.x - mx) < p.w / 2 && player.y === p.y ? 1 : 0; if (p.kind === 'shroom') put(A.shroomLedge, mx, p.y, { ky: Math.min(1, (430 - p.y + 26) / 270), kx: p.w / 112 }); else if (p.kind === 'stone') put(A.stone, mx, p.y, { kx: p.w / 90 }); else put(A['branch' + p.w], p.x, p.y, { rot: on * 0.006 }); }
   G.setKeep(0);
   // gras en bloemen: bloemen gaan open waar kleur is
@@ -140,14 +156,14 @@ export function render(state, w, settings) {
     G.setKeep(1); put(A.bowl, M.bowl, 428); if (!s.mill) light(M.bowl, 424, 52 + Math.sin(t * 3) * 8, gold, 0.6);
     put(A.acorn, state.acorn.x, 430 - 27 + (s.mill ? 12 : 0), { rot: state.acorn.spin });
     // rots met verborgen grot
-    G.setKeep(0.35); if (state.cave > 0.02) put(A.caveroom, 5850, 130); if (state.cave < 0.98) put(A.rockwall, 5850, 130, { a: 1 - state.cave * 0.94 }); G.setKeep(0.5); put(A.cliffTop, 5850, 130); G.setKeep(1);
+    G.setKeep(0.5); if (state.cave > 0.02) put(A.caveroom, 5850, 130); if (state.cave < 0.98) put(A.rockwall, 5850, 130, { a: 1 - state.cave * 0.94 }); G.setKeep(0.8); put(A.cliffTop, 5850, 130); G.setKeep(1);
     if (!s.trail) { light(LEVEL.cave.x, 392, 70 + Math.sin(t * 3) * 8, [0.6, 0.9, 1], 0.7 * state.cave); put(A.flare, LEVEL.cave.x, 392, { k: 1.5, rot: t * 0.4, tint: [0.8, 0.95, 1], a: state.cave, solid: 0 }); put(A.spark, LEVEL.cave.x, 392 + Math.sin(t * 2) * 4, { k: 1.3, a: state.cave }); light(6112, 400, 26 + Math.sin(t * 4) * 8, [0.6, 0.9, 1], 0.8 * (1 - state.cave)); }
     const lf = state.elevator; put(A.lift, lf.x + lf.w / 2, lf.y); if (state.mill > 0) light(lf.x + lf.w / 2, lf.y + 14, 70, [1, 0.65, 0.88], 0.35);
   }
   if (!s.plush) { const { x, y } = LEVEL.plush; light(x, y, 50 + Math.sin(t * 3) * 6, [1, 0.8, 0.5], 0.6); put(A.plush, x, y + 4, { rot: Math.sin(t * 1.5) * 0.1 }); }
   const sg = LEVEL.sign; put(A.signpost, sg.x, sg.y + 2); LEVEL.order.forEach((k, i) => { put(A['sym_' + k], sg.x - 40 + i * 40, sg.y - 94, { k: 0.95 }); if (i < 2) put(A.glow, sg.x - 20 + i * 40, sg.y - 94, { k: 0.07, tint: [0.45, 0.25, 0.2] }); });
   LEVEL.mushrooms.forEach((m, i) => { const lit = s.bridge || state.seq.includes(m.symbol), b = Math.max(0, state.bounce[i]), sq = Math.sin(b * 9) * b * 0.2, col = rgb(m.color), h = state.hint === m.symbol; light(m.x, m.y - 46, (lit ? 88 : 60) + (h ? 28 + Math.sin(t * 6) * 12 : Math.sin(t * 2 + i) * 4) + b * 40, col, lit || h ? 0.5 : 0.2, 0.15); put(A['note_' + m.symbol], m.x, m.y + 2, { kx: 1 + sq, ky: 1 - sq }); if (b > 0) put(A.flare, m.x, m.y - 50, { k: 1 + (1 - b) * 2, a: b, tint: col, solid: 0 }); });
-  if (soft) { const span = 330, u = (t * 16) % (span * 2), x = 1985 + (u < span ? u : span * 2 - u); figure('snail', x, 431, (c, a, b) => drawNpc(c, 'snail', a, b, t, { dir: u < span ? 1 : -1 }), 0.95); }
+  { const span = 330, u = (t * 16) % (span * 2), x = 1985 + (u < span ? u : span * 2 - u); figure('snail', x, 431, (c, a, b) => drawNpc(c, 'snail', a, b, t, { dir: u < span ? 1 : -1 }), 0.95); }
   LEVEL.npcs.forEach((n) => figure(n.id, n.x, n.y + 1, (c, x, y) => drawNpc(c, n.id, x, y, t)));
   if (s.restored && bloom > 0.35) { figure('owl2', tr.x - 172, 431, (c, x, y) => drawNpc(c, 'owl', x, y, t)); figure('hog2', tr.x + 158, 431 - Math.abs(Math.sin(t * 4)) * 15, (c, x, y) => drawNpc(c, 'hog', x, y, t)); }
   LEVEL.sparks.forEach(([x, y0], i) => { if (s.sparks.includes(i) || x < vx0 - 60 || x > vx1 + 60) return; const y = y0 + Math.sin(t * 2 + i) * 4; light(x, y, 46 + Math.sin(t * 3 + i) * 5, [1, 0.8, 0.34], 0.62, 0.3); put(A.flare, x, y, { k: 0.62 + 0.12 * Math.sin(t * 4 + i), rot: t * 0.5 + i, tint: [1, 0.94, 0.7], a: 0.8, solid: 0 }); put(A.spark, x, y, { kx: Math.cos(t * 1.8 + i) * 0.35 + 0.65, k: 1 }); for (let j = 0; j < 3; j++) { const a = t * 1.6 + j * 2.09 + i; light(x + Math.cos(a) * 19, y + Math.sin(a) * 8, 5, [1, 0.95, 0.7], 0.9); } });
@@ -173,6 +189,7 @@ export function render(state, w, settings) {
     if (tired) for (let i = 0; i < 3; i++) { const a = t * 2.6 + i * 2.09; put(A.spark, cl.x + Math.cos(a) * 62, by - 68 + Math.sin(a) * 9, { k: 0.6 }); }
   }
   if (s.plush === 1) put(A.plush, player.x - player.face * 26, player.y - 40, { k: 0.62, rot: Math.sin(t * 3) * 0.1 });
+  birds(player, t);
   // held
   const hy = player.y - 34; if (!low) light(player.x, hy, 96, [1, 0.8, 0.5], 0.07);
   G.setKeep(0); const gy = [...LEVEL.solids, ...LEVEL.ledges].filter((g) => player.x > g.x && player.x < g.x + g.w && g.y >= player.y - 2).reduce((m, g) => Math.min(m, g.y), 999); if (gy < 900) put(A.glow, player.x, gy + 3, { kx: 0.44 - Math.min(0.24, (gy - player.y) / 500), ky: 0.09, tint: [0.03, 0.03, 0.12], a: 0.62 }); G.setKeep(1);
@@ -195,10 +212,9 @@ export function render(state, w, settings) {
   const tg = state.target || state.tip; if (tg) { G.setKeep(1); const { x, y } = tg, by = y - 122 + Math.sin(t * 5) * 4; light(x, by, 48, gold, 0.4); put(A.bubble, x, by); const gs = (glyphs[tg.glyph] ||= glyphSprite(G, tg.glyph)); put(gs, x, by, { k: 0.8 }); G.setKeep(0); }
 
   // --- voorgrond, onscherp ---
-  G.setView(base); vx0 = 0; vx1 = w; const dark = soft ? [0.66, 0.72, 0.86] : [0.3, 0.42, 0.55];
-  if (!soft) each(cam, w, 1.4, 420, (x, i) => { const k = 1.05 + rnd(i) * 0.5; put(rnd(i + 5) > 0.45 ? A.fern : A.bushB, x, 582 + Y(1.3), { k, tint: dark, blur: 2.3, sway: wind(i, 7), flip: i % 2 ? 1 : -1 }); });
-  if (!low) { each(cam, w, 1.55, 250, (x, i) => light(x, 380 + rnd(i) * 150 + Math.sin(t + i) * 20, 15 + rnd(i + 2) * 17, i % 2 ? [1, 0.85, 0.5] : [0.6, 1, 0.85], 0.13 + 0.1 * Math.sin(t * 1.3 + i), 0.2)); if (!soft) strip(A.canopy, cam * 1.25, 0, w, top - 6 + Math.max(-150, -Math.max(0, -camY) * 1.6), { k: 0.72, tint: [0.32, 0.46, 0.52], blur: 1.5 }); }
+  G.setView(base); vx0 = 0; vx1 = w;
+  if (!low) { each(cam, w, 1.55, 250, (x, i) => light(x, 380 + rnd(i) * 150 + Math.sin(t + i) * 20, 15 + rnd(i + 2) * 17, i % 2 ? [1, 0.85, 0.5] : [0.6, 1, 0.85], 0.13 + 0.1 * Math.sin(t * 1.3 + i), 0.2)); }
 
   const hs = [U(player.x - cam), V(hy - camY)], ws = [U(tr.x - cam), V(330 - camY)], asp = w / H;
-  G.finish({ soft, fx: !low, sun: [U(sx), V(sy)], hero: hs, wave: ws, heroR: player.x < -100 ? 0 : heroR * z / H, waveR: waveW * z / H, full, t, asp });
+  G.finish({ fx: !low, sun: [U(sx), V(sy)], hero: hs, wave: ws, heroR: player.x < -100 ? 0 : heroR * z / H, waveR: waveW * z / H, full, t, asp });
 }
