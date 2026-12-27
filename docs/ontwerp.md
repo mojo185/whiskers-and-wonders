@@ -5,7 +5,7 @@
 - **2.5D zijaanzicht** met parallaxlagen; camera volgt vloeiend.
 - **Drie diertjes** (vosje, katje, konijntje) met dezelfde mogelijkheden.
 - **Tekenstijl in proef:** "zacht" (Instellingen, Tekenstijl): pastel prentenboek, grote bladvormen, lila schemering, eenvoudige ogen, rustmomenten en dorpsleven. De eerste stijl blijft standaard tot de keuze valt; daarna de andere verwijderen.
-- **Beekjes:** openingen van ruim 100: zonder springen val je, met een kort tikje heb je ruim 0,4 s speling per sprong.
+- **Beekjes:** steen op de landingsplek van een sprong vanaf de rand. Zonder springen val je; elke sprong heeft ruim 0,5 s speling, bij kort én lang drukken. De brede vijver kan ook met één vlindersprong.
 - **Beeldstijl:** geschilderd sprookjesbos. Vóór het herstel koel maanlicht; het diertje draagt een kring van kleur mee die groeit met elk lichtje. Bij de Hartboom rolt de kleur als een golf over het hele beeld.
 - Vereist WebGL2 (iOS 15+, gangbare Android-browsers). De resolutie zakt vanzelf als het toestel het niet bijhoudt; *Zuinige beelden* zet gloed en mist uit.
 - Beelden en geluid worden door de code gemaakt. Figuren spreken standaard een zachte fantasietaal; de toestelstem is een keuze bij Instellingen. Echte Nederlandse stemmen vragen opnames of een spraakdienst.

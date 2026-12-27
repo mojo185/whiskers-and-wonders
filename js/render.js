@@ -96,7 +96,7 @@ export function render(state, w, settings) {
     const a = 1826, b = 1938, y = 326; for (const x of [a, b]) put(A.pole, x, 434); for (let i = 0; i < 10; i++) { const u = (i + 0.5) / 10; put(A.glow, a + (b - a) * u, y + 4 + Math.sin(u * Math.PI) * 7, { kx: 0.13, ky: 0.022, tint: [0.98, 0.94, 0.9], rot: Math.cos(u * Math.PI) * 0.2 }); }
     [0, 1, 2].forEach((k) => { const u = 0.2 + k * 0.3; put(A['cloth' + [0, 3, 1][k]], a + (b - a) * u, y + 5 + Math.sin(u * Math.PI) * 7, { k: 0.86, rot: Math.sin(t * 1.6 + k) * 0.09 + 0.04, sway: 0 }); });
   }
-  G.setKeep(1); for (const x of [1430, 1760, 2215, 2470, 2935, 3270, 3945, 4470, 5110, 6260, 7110]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1430 ? 1 : -1 }); light(x + (x === 2470 || x === 1430 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
+  G.setKeep(1); for (const x of [1330, 1790, 2215, 2470, 2935, 3270, 3945, 4470, 5110, 6260, 7110]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1330 ? 1 : -1 }); light(x + (x === 2470 || x === 1330 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
   // Hartboom
   const pulse = 1 + Math.max(0, Math.sin(t * (s.restored ? 2.6 : 1.3))) * 0.07;
   if (bloom > 0) light(tr.x, 200, 330, [1, 0.62, 0.72], Math.min(1, bloom * 2) * 0.3);

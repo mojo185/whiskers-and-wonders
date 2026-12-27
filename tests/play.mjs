@@ -79,8 +79,8 @@ await hop('ArrowRight', 420); s = await st(p); check(s.y === 270, `op tweede pad
 await hop('ArrowLeft', 430); s = await st(p); check(s.y === 190, `op tak (y=${s.y})`);
 await hop('ArrowLeft', 560); await walk(750); s = await st(p); check(s.crownFound, `geheim gevonden (x=${Math.round(s.x)} y=${s.y})`);
 await shot('4-geheim');
-await walk(1400);
-await walk(1800, [1440, 1625]);
+await walk(1300);
+await walk(1800, [1385, 1610]);
 await p.waitForTimeout(700); s = await st(p); check(s.x > 1760 && s.y === 430, `vijver over via de steen (x=${Math.round(s.x)} y=${Math.round(s.y)})`);
 await walk(1850); await key('KeyE'); await closeDialog();
 // puzzel: eerst fout, dan goed
@@ -102,7 +102,7 @@ await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboa
 s = await st(p); check(s.wings && s.dialog, 'windbloem geeft vleugels met uitleg'); await closeDialog();
 await walk(3335); await hop('ArrowRight', 400); s = await st(p); check(s.y === 430 && s.x < 3360, `gewone sprong komt niet over de muur (x=${Math.round(s.x)})`);
 await dbl('ArrowRight', 380); s = await st(p); check(s.y === 235, `dubbele sprong komt op de muur (y=${s.y})`);
-await walk(3560); await p.waitForTimeout(400); await walk(3585); await dbl('ArrowRight', 800); s = await st(p); check(s.x > 3900 && s.y === 430, `over de brede vijver (x=${Math.round(s.x)})`);
+await walk(3525); await p.waitForTimeout(400); await walk(3535); await dbl('ArrowRight', 900); s = await st(p); check(s.x > 3860 && s.y === 430, `over de brede vijver (x=${Math.round(s.x)})`);
 // schaduwbolletje
 const sh = () => p.evaluate(() => { const b = window.__ww.world.shade; return { x: b.x, mode: b.mode, tickles: b.tickles, friend: b.friend, bumps: window.__ww.world.bumps }; });
 const before = (await st(p)).sparks.length; let modes = new Set();
@@ -169,7 +169,7 @@ for (const wings of [false, true]) {
 // dorpsverzoek: knuffel terugbrengen
 await p.evaluate(() => { window.__ww.world.s.plush = 0; });
 await p.evaluate(() => { const w = window.__ww.world; w.player.x = 2412; w.player.y = 430; w.player.vx = 0; w.player.on = null; }); await p.waitForTimeout(200); await key('KeyE'); check((await st(p)).dialog, 'Moe Muis vraagt hulp'); await closeDialog();
-await p.evaluate(() => { const w = window.__ww.world; w.player.x = 1400; w.player.y = 72; w.player.on = null; }); await p.waitForTimeout(250); check((await st(p)).plush === 1, 'knuffel gevonden op de hoge tak');
+await p.evaluate(() => { const w = window.__ww.world; w.player.x = 1400; w.player.y = 72; w.player.on = null; }); await p.waitForTimeout(400); s = await st(p); check(s.plush === 1, `knuffel gevonden op de hoge tak (x=${Math.round(s.x)} y=${Math.round(s.y)} gesprek=${s.dialog} menu=${await p.locator('#menu').isVisible()})`);
 await p.evaluate(() => { const w = window.__ww.world; w.player.x = 2412; w.player.y = 430; w.player.on = null; }); await p.waitForTimeout(200); await key('KeyE'); await closeDialog(); check((await st(p)).plush === 2, 'knuffel teruggebracht, lampjes aan');
 // opgeslagen spellen van de vorige versie
 const oud = await p.evaluate(async () => { const m = await import('./js/save.js'); const put = (o) => { localStorage.setItem('ww.slot.2', JSON.stringify({ version: 1, animal: 'fox', sparks: [0, 11], ...o })); return m.load(2); }; const a = put({ checkpoint: 5 }), b = put({ checkpoint: 2 }); m.erase(2); const c = m.load(2) || null; void c; return a.mirrors && a.mill && !b.mirrors && a.wings === true && b.wings === false && a.sparks.length === 2; });
