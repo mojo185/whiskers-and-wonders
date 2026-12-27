@@ -1,0 +1,56 @@
+// Alle inhoud van het eerste gebied staat hier als data: nieuwe levels = nieuw bestand.
+export const LEVEL = {
+  width: 4400,
+  start: { x: 160, y: 430 },
+  solids: [
+    { x: -100, y: 430, w: 1600, h: 300 },
+    { x: 760, y: 376, w: 130, h: 54 },
+    { x: 1690, y: 430, w: 810, h: 300 },
+    { x: 2900, y: 430, w: 1600, h: 300 },
+    { x: 3330, y: 370, w: 120, h: 60 },
+  ],
+  // platforms waar je van onderaf doorheen springt
+  ledges: [
+    { x: 960, y: 345, w: 110, kind: 'shroom' },
+    { x: 1120, y: 265, w: 110, kind: 'shroom' },
+    { x: 960, y: 185, w: 100, kind: 'branch' },
+    { x: 690, y: 150, w: 220, kind: 'branch' },   // geheime boomholte
+    { x: 1555, y: 420, w: 95, kind: 'stone' },
+    { x: 3480, y: 300, w: 110, kind: 'branch' },
+    { x: 3300, y: 225, w: 120, kind: 'branch' },
+  ],
+  bridge: { x: 2500, y: 430, w: 400 },
+  checkpoints: [160, 1360, 1800, 2430, 2960, 3850],
+  sparks: [[420,360],[825,320],[1015,300],[1175,220],[1010,140],[1615,350],[1900,380],[2440,370],[2700,350],[3120,380],[3535,255],[4330,370]],
+  crown: { x: 750, y: 120 },
+  seed: { x: 3360, y: 190 },
+  tree: { x: 4060, y: 430 },
+  sign: { x: 2040, y: 430 },
+  mushrooms: [
+    { x: 2160, y: 430, symbol: 'star',  color: '#f2b63c', note: 523 },
+    { x: 2260, y: 430, symbol: 'leaf',  color: '#5bbb62', note: 659 },
+    { x: 2360, y: 430, symbol: 'drop',  color: '#4aa3e8', note: 784 },
+  ],
+  order: ['drop', 'star', 'leaf'],
+  npcs: [
+    { id: 'owl', name: 'Oma Uil', x: 520, y: 430 },
+    { id: 'hog', name: 'Stekel', x: 1860, y: 430 },
+  ],
+  houses: [1790, 1970, 2420],
+};
+
+export const TALK = {
+  owlStart: [
+    ['Ah, je bent wakker! Het bos is zijn kleur kwijt.', '🌳 ➜ ⬜'],
+    ['De oude Hartboom slaapt. Hij heeft een lichtzaadje nodig.', '🌱 ➜ 🌳'],
+    ['Ga naar rechts. Spring over wat in de weg ligt!', '➡️ ⤒'],
+  ],
+  owlAgain: [['Zoek het lichtzaadje voorbij de brug. Kijk goed rond!', '🌉 🌱 👀']],
+  owlDone: [['Je hebt de Hartboom wakker gemaakt. Dank je wel!', '🌳 💚']],
+  hog: [
+    ['De brug is weg... De toverpaddenstoelen kunnen hem laten groeien.', '🍄 ➜ 🌉'],
+    ['Het bord vertelt in welke volgorde.', '🪧 👀'],
+  ],
+  hogDone: [['De brug staat er weer. Knap gedaan!', '🌉 ⭐']],
+  treeSleep: [['De Hartboom slaapt nog. Hij heeft een lichtzaadje nodig.', '🌱 ❓']],
+};

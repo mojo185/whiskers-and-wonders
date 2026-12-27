@@ -1,0 +1,35 @@
+// Lokale, versieerbare opslag. Eerst een reservekopie, dan pas het echte vak.
+const VERSION = 1;
+const key = (i) => `ww.slot.${i}`;
+const memory = {};
+
+function get(k) { try { return localStorage.getItem(k) ?? memory[k] ?? null; } catch { return memory[k] ?? null; } }
+function set(k, v) {
+  memory[k] = v;
+  try { localStorage.setItem(k, v); return true; }
+  catch (e) { console.warn('[save] schrijven mislukt', e); return false; }
+}
+
+export function newSave(animal) {
+  return { version: VERSION, animal, checkpoint: 0, talkedOwl: false, bridge: false, seed: false,
+    restored: false, crownFound: false, crownOn: false, sparks: [] };
+}
+function migrate(d) {
+  if (!d || typeof d !== 'object' || !d.animal) return null;
+  // toekomstige versies: hier stap voor stap omzetten
+  return { ...newSave(d.animal), ...d, version: VERSION };
+}
+function parse(text) { try { return migrate(JSON.parse(text)); } catch { return null; } }
+
+export function load(i) { return parse(get(key(i))) || parse(get(key(i) + '.bak')); }
+export function write(i, data) {
+  const old = get(key(i));
+  if (old && parse(old)) set(key(i) + '.bak', old);
+  return set(key(i), JSON.stringify(data));
+}
+export function erase(i) {
+  for (const k of [key(i), key(i) + '.bak']) { delete memory[k]; try { localStorage.removeItem(k); } catch {} }
+}
+const DEFAULTS = { music: 5, sfx: 7, voice: true, size: 1, alpha: 0.75, lowQuality: false };
+export function loadSettings() { try { return { ...DEFAULTS, ...JSON.parse(get('ww.settings') || '{}') }; } catch { return { ...DEFAULTS }; } }
+export function saveSettings(s) { set('ww.settings', JSON.stringify(s)); }

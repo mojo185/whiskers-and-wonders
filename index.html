@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Whiskers &amp; Wonders</title>
+<meta name="theme-color" content="#1f3a3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Whiskers and Wonders"></canvas>
+<div id="hud" hidden>
+  <div id="counter"><span class="spark">✦</span> <b id="sparks">0</b></div>
+  <div id="bag" hidden title="Lichtzaadje">🌱</div>
+  <button id="pauseBtn" aria-label="Pauze">❚❚</button>
+</div>
+<div id="touch" hidden>
+  <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+  <button id="btnUse" class="tbtn" aria-label="Doe iets">✋</button>
+  <button id="btnJump" class="tbtn" aria-label="Springen">⤒</button>
+</div>
+<div id="dialog" hidden>
+  <canvas id="portrait" width="120" height="120"></canvas>
+  <div class="talk"><b id="who"></b><p id="line"></p><div id="pictos"></div></div>
+  <div id="next"></div>
+</div>
+<div id="menu" hidden><div class="panel" id="panel"></div></div>
+<div id="toast" hidden></div>
+<div id="rotate"><div>📱↻<p>Draai je toestel</p></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
