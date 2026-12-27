@@ -43,7 +43,7 @@ await key('Enter');                       // vak 1
 await shot('2-kies');
 await key('ArrowRight'); await key('Enter'); // katje
 check((await st(p))?.animal === 'cat', 'nieuw spel met katje, alleen met toetsenbord');
-const closeDialog = async () => { while ((await st(p)).dialog) await key('Enter'); };
+const closeDialog = async () => { for (let i = 0; i < 60 && (await st(p)).dialog; i++) { await key('Enter'); await p.waitForTimeout(120); } };
 await closeDialog();
 
 // lopen naar x; springt op de opgegeven punten
@@ -210,7 +210,7 @@ const g = await (async () => {
 const btn = async (i) => { await g.evaluate((i) => { window.__pad.buttons[i] = { pressed: true }; }, i); await g.waitForTimeout(100); await g.evaluate((i) => { window.__pad.buttons[i] = { pressed: false }; }, i); await g.waitForTimeout(100); };
 await btn(0); await btn(0); await btn(0);
 check(!!(await st(g)), 'controller: nieuw spel starten');
-while ((await st(g)).dialog) await btn(0);
+for (let i = 0; i < 40 && (await st(g)).dialog; i++) { await btn(0); await g.waitForTimeout(100); }
 const x0 = (await st(g)).x;
 await g.evaluate(() => { window.__pad.axes[0] = 1; }); await g.waitForTimeout(500); await g.evaluate(() => { window.__pad.axes[0] = 0; });
 check((await st(g)).x > x0 + 60, 'controller: lopen');
@@ -225,7 +225,7 @@ const m = await open({ viewport: { width: 740, height: 360 }, hasTouch: true, is
 await m.screenshot({ path: `${shots}/8-telefoon-menu.png` });
 await m.getByText('Nieuw spel').tap(); await m.getByText('Leeg').first().tap(); await m.getByText('Konijntje').tap();
 await m.waitForTimeout(200);
-while ((await st(m)).dialog) { await m.locator('#dialog').tap(); await m.waitForTimeout(150); }
+for (let i = 0; i < 40 && (await st(m)).dialog; i++) { await m.locator('#line').tap(); await m.waitForTimeout(200); }
 await m.waitForTimeout(200);
 check(await m.locator('#btnJump').isVisible(), 'touch: knoppen zichtbaar');
 const box = await m.locator('#stickBase').boundingBox();
@@ -239,9 +239,17 @@ await m.waitForTimeout(200); check((await st(m)).y < 400, 'touch: springen');
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await m.waitForTimeout(600); await m.screenshot({ path: `${shots}/9-telefoon-spel.png` });
 
+// gesprek openen met de handknop: de eerste zin moet blijven staan
+await m.evaluate(() => { const w = window.__ww.world; w.player.x = 500; w.player.y = 430; w.player.vx = 0; w.s.talkedOwl = false; }); await m.waitForTimeout(200);
+const ub = await m.locator('#btnUse').boundingBox(), up = { x: ub.x + ub.width / 2, y: ub.y + ub.height / 2 };
+const line0 = 'Ah, je bent wakker'; await m.touchscreen.tap(up.x, up.y); await m.waitForTimeout(350);
+check((await m.locator('#line').textContent()).startsWith(line0), 'touch: eerste zin blijft staan na de handknop');
+await m.touchscreen.tap(up.x, up.y); await m.waitForTimeout(100); check((await m.locator('#line').textContent()).startsWith(line0), 'touch: ongeduldig tikken slaat de eerste zin niet over');
+await m.waitForTimeout(900); await m.locator('#line').tap(); await m.waitForTimeout(150); check(!(await m.locator('#line').textContent()).startsWith(line0), 'touch: daarna gaat tikken gewoon verder');
+
 const tab = await open({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 await tab.getByText('Nieuw spel').tap(); await tab.getByText('Leeg').first().tap(); await tab.getByText('Vosje').tap();
-await tab.locator('#dialog').tap(); await tab.waitForTimeout(300);
+await tab.waitForTimeout(1000); await tab.locator('#line').tap(); await tab.waitForTimeout(300);
 await tab.screenshot({ path: `${shots}/10-tablet.png` });
 
 // ---- offline ----

@@ -94,7 +94,8 @@ export function speak(text, id = 'owl') {
   hush();
   if (settings.stem === 'uit' || !settings.sfx) return;
   if (settings.stem === 'toestel') return deviceVoice(text);
-  if (!ctx || ctx.state !== 'running') return;
+  if (!ctx) return;
+  if (ctx.state !== 'running') { ctx.resume().then(() => { if (!talkGain && ctx.state === 'running') speak(text, id); }).catch(() => {}); return; }
   talkGain = ctx.createGain(); talkGain.gain.value = 0.55; talkGain.connect(sfxGain); babble(ctx, talkGain, text, id, ctx.currentTime + 0.05);
 }
 function deviceVoice(text) {

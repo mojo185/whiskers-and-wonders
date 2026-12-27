@@ -1,5 +1,5 @@
 // Offline spelen. Online wordt eerst de nieuwste versie opgehaald, anders de bewaarde.
-const CACHE = 'ww-v9';
+const CACHE = 'ww-v10';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['main', 'input', 'save', 'audio', 'world', 'render', 'level', 'characters', 'ui', 'gl', 'art', 'symbols', 'audiodata'].map((f) => `js/${f}.js`),
   'audio/effecten.wav', ...['bos', 'blij', 'dorp', 'wolk', 'wind', 'vogels', 'water'].map((f) => `audio/${f}.mp3`)];

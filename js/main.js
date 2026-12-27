@@ -50,6 +50,7 @@ function refreshHud() {
 
 // ---------- gesprekken ----------
 function showLine() {
+  dialog.shown = performance.now(); $('dialog').classList.add('wait'); setTimeout(() => $('dialog').classList.remove('wait'), dialog.i === 0 ? 900 : 350);
   const [text, pictos] = dialog.lines[dialog.i];
   $('line').textContent = text; $('pictos').textContent = pictos;
   $('next').textContent = input.device === 'pad' ? 'A' : input.device === 'keys' ? '⏎' : '▶';
@@ -63,12 +64,20 @@ function talk(id, name, lines) {
   p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'hog' ? 50 : 45, id === 'owl' ? 104 : 72, 1); p.restore();
   world.player.vx = 0; showLine();
 }
+// de tik of knop die het gesprek opende mag niet meteen doorklikken
+const ready = () => dialog && performance.now() - dialog.shown > (dialog.i === 0 ? 900 : 350);
 function advance() {
-  if (!dialog) return;
+  if (!ready()) return;
   if (++dialog.i < dialog.lines.length) return showLine();
   dialog = null; $('dialog').hidden = true; hush(); clearPressed();
 }
-$('dialog').addEventListener('click', advance);
+let tapAt = 0;
+$('dialog').addEventListener('pointerdown', () => { tapAt = performance.now(); });
+$('dialog').addEventListener('click', (e) => {
+  if (!dialog || tapAt < dialog.shown) return; // vinger stond er al voor het venster verscheen
+  if (e.target.id === 'portrait') return speak(dialog.lines[dialog.i][0], dialog.id); // tik op het gezicht: nog eens luisteren
+  advance();
+});
 
 // ---------- spel starten en menu's ----------
 function start(i, data) {
