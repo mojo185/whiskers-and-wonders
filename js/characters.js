@@ -192,5 +192,29 @@ function hog(c, t) {
   // eikeldopje en rood dasje
   c.save(); c.translate(-7, -41); c.rotate(-0.2 + Math.sin(t * 1.3) * 0.03); E(c, 0, 0, 14, 6.4, '#6b4226'); c.fillStyle = LG(c, -13, -10, 12, 0, '#9a6636', '#d09a56'); c.beginPath(); c.ellipse(0, 0, 14, 11, 0, Math.PI, 0); c.fill(); c.strokeStyle = 'rgba(80,44,20,.55)'; c.lineWidth = 1; for (let i = -9; i <= 9; i += 4.5) { c.beginPath(); c.moveTo(i, -1); c.lineTo(i * 0.5, -9.5); c.stroke(); } line(c, [0, -10, 1, -14, 4, -16], 2.6, '#6b4226'); c.restore();
 }
-export function drawNpc(c, id, x, y, t) { stage(c, x, y, (b) => (id === 'owl' ? owl : hog)(b, t)); }
+function shade(c, t, o) {
+  const { mode = 'hop', dir = 1, laugh = 0, friend = true, spin = 0 } = o, happy = friend || laugh > 0;
+  const p = friend ? ['#fffbd0', '#ffd257', '#e8883a'] : ['#b792f0', '#6a48b8', '#2c1c66'], n = 26;
+  const warn = mode === 'warn' && !happy, dizzy = mode === 'dizzy' && !happy, roll = mode === 'roll' && !happy;
+  const k = warn ? 1.1 + Math.sin(t * 40) * 0.035 : dizzy ? 0.94 : 1 + Math.sin(t * 5) * 0.025;
+  c.scale(dir, 1);
+  if (!roll) for (const x of [-9, 9]) E(c, x + 1, -3, 7, 4, p[2]);
+  c.translate(0, dizzy ? -20 : -24); c.scale(k * (laugh > 0 ? 1.1 + Math.sin(t * 30) * 0.05 : 1), k * (dizzy ? 0.86 : laugh > 0 ? 0.9 : 1));
+  c.save(); if (roll) c.rotate(spin);
+  // pluizige rand
+  for (let i = 0; i < n; i++) { const q = i / n * TAU, r = 19 + Math.sin(i * 2.4) * 1.5 + Math.sin(t * 6 + i) * 0.7; c.save(); c.rotate(q); c.fillStyle = i % 2 ? p[1] : p[2]; c.beginPath(); c.moveTo(r - 4, -5); c.quadraticCurveTo(r + 4, -3, r + 7, 2.5); c.quadraticCurveTo(r + 1, 4, r - 4, 5); c.fill(); c.restore(); }
+  E(c, 0, 0, 21, 20.5, RG(c, 6, -9, 32, ...p));
+  for (const [x, h] of [[-5, 11], [0, 16], [5, 10]]) { c.fillStyle = p[1]; c.beginPath(); c.moveTo(x - 3.4, -18); c.quadraticCurveTo(x - 3, -18 - h * 0.7, x + 3 + Math.sin(t * 3) * 1.5, -18 - h); c.quadraticCurveTo(x + 4.4, -21, x + 3.4, -17); c.fill(); }
+  if (roll) { c.strokeStyle = '#25121d'; c.lineWidth = 2; c.lineCap = 'round'; for (const s of [-3, 11]) { c.beginPath(); c.moveTo(s - 4, -5); c.lineTo(s + 3, -2); c.lineTo(s - 4, 1); c.stroke(); } c.restore(); return; }
+  c.restore();
+  if (dizzy) { c.strokeStyle = '#fff'; c.lineWidth = 1.8; for (const s of [-4, 11]) { E(c, s, -2, 6, 6.4, '#25121d'); c.beginPath(); for (let a = 0; a < 11; a += 0.4) c.lineTo(s + Math.cos(a + t * 5) * a * 0.42, -2 + Math.sin(a + t * 5) * a * 0.42); c.stroke(); } }
+  else { const ir = friend ? ['#8fe0ff', '#2a6ab0'] : ['#ffe45a', '#e8902a']; eye(c, -4, -2, 5.8, 6.8, ir, happy ? 0.1 : 1, 0.8); eye(c, 11, -2, 5, 6.4, ir, happy ? 0.1 : 1, 0.8); }
+  if (!happy && !dizzy) { c.strokeStyle = p[2]; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10, -12); c.lineTo(-1, -9); c.moveTo(16, -11); c.lineTo(8, -9); c.stroke(); }
+  for (const x of [-10, 16]) E(c, x, 5, 3.6, 2.2, 'rgba(255,110,150,.6)');
+  c.fillStyle = '#5a1838'; c.strokeStyle = '#25121d'; c.lineWidth = 1.5; c.beginPath();
+  if (happy) { c.moveTo(-2, 5); c.quadraticCurveTo(4, 7, 10, 5); c.quadraticCurveTo(9, 14, 4, 14); c.quadraticCurveTo(-1, 14, -2, 5); c.fill(); E(c, 4, 11.8, 3, 1.8, '#ff8c96'); }
+  else if (dizzy) { c.ellipse(4, 9, 3, 2.4, 0, 0, TAU); c.fill(); }
+  else { c.moveTo(-3, 7); c.quadraticCurveTo(5, 13, 12, 5); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(6, 9.4); c.lineTo(8, 13); c.lineTo(9.6, 8); c.fill(); }
+}
+export function drawNpc(c, id, x, y, t, o = {}) { stage(c, x, y, (b) => (id === 'owl' ? owl(b, t) : id === 'shade' ? shade(b, t, o) : hog(b, t))); }
 export const FIG = { S, BW, BH, OX, OY };

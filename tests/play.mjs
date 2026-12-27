@@ -95,17 +95,52 @@ s = await st(p); check(s.x > 2900 && s.y === 430, 'over de brug');
 // opslaan en hervatten
 await p.reload(); await p.waitForFunction(() => window.__ww?.ready); await p.waitForTimeout(500); await draw(false); await key('Enter');
 s = await st(p); check(s.bridge && s.crownFound && s.animal === 'cat' && s.x >= 2900, `hervat na herladen (x=${Math.round(s.x)})`);
+// vlindersprong
+async function dbl(dir, ms) { await p.keyboard.down(dir); await p.keyboard.down('Space'); await p.waitForTimeout(330); await p.keyboard.up('Space'); await p.waitForTimeout(40); await p.keyboard.down('Space'); await p.waitForTimeout(ms); await p.keyboard.up(dir); await p.waitForTimeout(500); await p.keyboard.up('Space'); await p.waitForTimeout(300); }
+await walk(3090); s = await st(p); check(!s.wings, 'nog geen vleugels voor de windbloem');
+await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(150);
+s = await st(p); check(s.wings && s.dialog, 'windbloem geeft vleugels met uitleg'); await closeDialog();
+await walk(3335); await hop('ArrowRight', 400); s = await st(p); check(s.y === 430 && s.x < 3360, `gewone sprong komt niet over de muur (x=${Math.round(s.x)})`);
+await dbl('ArrowRight', 380); s = await st(p); check(s.y === 260, `dubbele sprong komt op de muur (y=${s.y})`);
+await walk(3560); await p.waitForTimeout(400); await walk(3602); await dbl('ArrowRight', 700); s = await st(p); check(s.x > 3870 && s.y === 430, `over de brede vijver (x=${Math.round(s.x)})`);
+// schaduwbolletje
+const sh = () => p.evaluate(() => { const b = window.__ww.world.shade; return { x: b.x, mode: b.mode, tickles: b.tickles, friend: b.friend, bumps: window.__ww.world.bumps }; });
+const before = (await st(p)).sparks.length; let modes = new Set();
+await walk(4060);
+for (let i = 0; i < 400 && !(await sh()).friend; i++) {
+  const b = await sh(); modes.add(b.mode);
+  if (b.mode === 'dizzy') { const me = await st(p); if (Math.abs(me.x - b.x) > 60) await walk(b.x - Math.sign(b.x - me.x) * 45); await key('KeyE'); }
+  await p.waitForTimeout(60);
+}
+const bol = await sh(); s = await st(p);
+check(['hop', 'warn', 'roll', 'dizzy'].every((m) => modes.has(m)), `bolletje doorloopt zijn patroon (${[...modes].join(', ')})`);
+check(bol.friend && s.shadeFriend, `bolletje is een vriend na ${bol.tickles}x kietelen (${bol.bumps} botsingen)`);
+check(s.sparks.length >= before, 'niets kwijtgeraakt door botsingen');
+// erop springen telt ook
+await p.evaluate(() => { const w = window.__ww.world; w.shade.friend = false; w.shade.tickles = 0; w.shade.laugh = 0; w.shade.mode = 'dizzy'; w.shade.time = 0; w.player.x = w.shade.x; w.player.y = 300; w.player.vy = 0; w.player.ground = false; });
+await p.waitForTimeout(450); check((await sh()).tickles >= 1, 'op het bolletje springen kietelt ook');
+await p.evaluate(() => { window.__ww.world.shade.friend = true; });
 // zaadje
-await walk(3300, [3270]);
-await walk(3400); await walk(3440);
+await walk(4700, [4670]);
+await walk(4800); await walk(4840);
 await hop('ArrowRight', 300); s = await st(p); check(s.y === 300, `eerste tak (y=${s.y})`);
 await hop('ArrowLeft', 520); s = await st(p); check(s.seed, `lichtzaadje gepakt (x=${Math.round(s.x)} y=${s.y})`);
-await walk(4050);
+await walk(5450);
 await key('KeyE'); check((await st(p)).restored, 'Hartboom hersteld');
 await p.waitForTimeout(4800); await shot('6-hersteld');
 await p.waitForTimeout(900); check(await p.locator('#menu').isVisible(), 'eindscherm verschijnt');
 await shot('7-einde');
 
+// hoge tak in het begingebied: alleen met vleugels
+await key('Enter'); await p.waitForTimeout(200);
+for (const wings of [false, true]) {
+  await p.evaluate((w) => { const o = window.__ww.world; o.s.wings = w; Object.assign(o.player, { x: 1195, y: 265, vx: 0, vy: 0, ground: true, air2: false }); }, wings);
+  await p.waitForTimeout(150); await dbl('ArrowRight', 330); s = await st(p);
+  check(wings ? s.y === 95 : s.y !== 95, `hoge tak ${wings ? 'met' : 'zonder'} vleugels (x=${Math.round(s.x)} y=${s.y})`);
+}
+// opgeslagen spellen van de vorige versie
+const oud = await p.evaluate(async () => { const m = await import('./js/save.js'); const put = (o) => { localStorage.setItem('ww.slot.2', JSON.stringify({ version: 1, animal: 'fox', sparks: [0, 11], ...o })); return m.load(2); }; const a = put({ checkpoint: 5 }), b = put({ checkpoint: 2 }); m.erase(2); return a.wings === true && b.wings === false && a.sparks.length === 2; });
+check(oud, 'oude opgeslagen spellen worden goed omgezet');
 const stepOk = await p.evaluate(async () => {
   const { footAt } = await import('./js/characters.js');
   for (let q = 0.1; q < 6.2; q += 0.1) { const [x0, y] = footAt(q, 1), [x1] = footAt(q + 0.01, 1); if (y < -0.5 && x1 <= x0) return false; if (y === 0 && q > 3.2 && x1 >= x0) return false; }

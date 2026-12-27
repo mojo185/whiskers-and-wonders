@@ -32,12 +32,13 @@ function put(s, x, y, o = {}) {
   if (Math.max(v[0], v[2], v[4], v[6]) < vx0 - 4 || Math.min(v[0], v[2], v[4], v[6]) > vx1 + 4) return;
   const c = tint || WHITE; G.quad(s.t, v, FULL, c[0], c[1], c[2], a, fog, blur, solid);
 }
+const land = LEVEL.solids.filter((g) => !g.block).sort((a, b) => a.x - b.x), PONDS = land.slice(1).map((g, i) => [land[i].x + land[i].w, g.x]);
 const WHITE = [1, 1, 1], FULL = [0, 0, 1, 1]; let vx0 = 0, vx1 = 0;
 const light = (x, y, r, c, a = 1, solid = 0) => put(A.glow, x, y, { k: r / 64, tint: c, a, solid });
 function strip(s, off, x0, x1, y, o = {}) { const k = o.k || 1, w = s.w * k, u0 = (x0 + off) / w, t = y - s.ay * k; G.quad(s.t, [x0, t, x1, t, x1, t + s.h * k, x0, t + s.h * k], [u0, 0, u0 + (x1 - x0) / w, 1], ...(o.tint || WHITE), o.a ?? 1, o.fog || 0, o.blur || 0, 1); }
 function each(cam, w, f, gap, fn) { const off = cam * f; for (let i = Math.floor((off - 300) / gap); i * gap - off < w + 300; i++) fn(i * gap - off + (rnd(i) - 0.5) * gap * 0.5, i); }
 function figure(id, x, y, paint, k = 1.14) { let f = figs[id]; if (!f) { const cv = document.createElement('canvas'); cv.width = FIG.BW; cv.height = FIG.BH; f = figs[id] = { cv, c: cv.getContext('2d'), t: null, w: FIG.BW / FIG.S, h: FIG.BH / FIG.S, ax: FIG.OX, ay: FIG.OY }; f.c.scale(FIG.S, FIG.S); } if (x < vx0 - 90 || x > vx1 + 90) return; // bijfiguren hoeven maar elk derde beeld opnieuw getekend te worden
-  f.n = (f.n ?? id.length) + 1; if (!f.t || id === 'hero' || f.n % 3 === 0) { f.c.clearRect(0, 0, 200, 200); paint(f.c, FIG.OX, FIG.OY); if (f.t) G.update(f.t, f.cv); else f.t = G.texture(f.cv, { mip: false }); } put(f, x, y, { k }); }
+  f.n = (f.n ?? id.length) + 1; if (!f.t || id === 'hero' || (id === 'shadeling' && f.n % 2) || f.n % 3 === 0) { f.c.clearRect(0, 0, 200, 200); paint(f.c, FIG.OX, FIG.OY); if (f.t) G.update(f.t, f.cv); else f.t = G.texture(f.cv, { mip: false }); } put(f, x, y, { k }); }
 
 export function render(state, w, settings) {
   if (!ready || window.__ww.draw === false) return; adapt(performance.now());
@@ -73,7 +74,7 @@ export function render(state, w, settings) {
   // --- de wereld zelf ---
   const wv = [base[0], base[1], base[2] - cam * base[0], base[3] - camY * base[1]]; G.setView(wv); vx0 = cam; vx1 = cam + w;
   LEVEL.houses.forEach((x, i) => { put(A['house' + i % 3], x, 432, { k: i === 1 ? 0.86 : 1, flip: i % 2 ? -1 : 1 }); for (let j = 0; j < 4; j++) { const u = (t * 0.16 + j / 4 + i * 0.3) % 1; put(A.glow, x + 34 + Math.sin(u * 5 + i) * 9, 236 - u * 80, { k: 0.12 + u * 0.34, tint: [0.95, 0.95, 1], a: 0.3 * (1 - u), solid: 0.6 }); } G.setKeep(1); const hk = i === 1 ? 0.86 : 1, hf = i % 2 ? -1 : 1; for (const [wx, wy, r] of [[24, -52, 26], [-24, -78, 21], [9, -140, 25]]) light(x + wx * hk * hf, 432 + wy * hk, r + Math.sin(t * 3 + wx) * 1.2, [1, 0.74, 0.3], 0.8, 0.75); G.setKeep(0); });
-  G.setKeep(1); for (const x of [1430, 1760, 2215, 2470, 2935, 3640]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1430 ? 1 : -1 }); light(x + (x === 2470 || x === 1430 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
+  G.setKeep(1); for (const x of [1430, 1760, 2215, 2470, 2935, 3270, 3945, 5040]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1430 ? 1 : -1 }); light(x + (x === 2470 || x === 1430 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
   // Hartboom
   const pulse = 1 + Math.max(0, Math.sin(t * (s.restored ? 2.6 : 1.3))) * 0.07;
   if (bloom > 0) light(tr.x, 200, 330, [1, 0.62, 0.72], Math.min(1, bloom * 2) * 0.3);
@@ -85,12 +86,12 @@ export function render(state, w, settings) {
   // boomholte
   put(A.giant, 664, 436, { k: 0.8, kx: 0.62 }); put(A.hollow, 778, 104, { sway: wind(1, 2) }); light(770, 118, 120, gold, 0.28 * (1 - state.cover));
   // grond
-  for (const g of LEVEL.solids) if (g.h > 100) { const a = Math.max(vx0 - 2, g.x), b = Math.min(vx1 + 2, g.x + g.w); if (b > a) strip(A.ground, 0, a, b, g.y, {}); for (const [x, f] of [[g.x, -1], [g.x + g.w, 1]]) if (x > 0 && x < LEVEL.width) put(A.cliff, x, g.y, { flip: f }); }
-  G.setKeep(0.5); put(A.blockA, 760, 376); put(A.blockB, 3330, 370);
+  for (const g of LEVEL.solids) if (!g.block) { const a = Math.max(vx0 - 2, g.x), b = Math.min(vx1 + 2, g.x + g.w); if (b > a) strip(A.ground, 0, a, b, g.y, {}); for (const [x, f] of [[g.x, -1], [g.x + g.w, 1]]) if (x > 0 && x < LEVEL.width) put(A.cliff, x, g.y, { flip: f }); }
+  G.setKeep(0.5); for (const g of LEVEL.solids) if (g.block) put(A[g.block], g.x, g.y);
   for (const p of LEVEL.ledges) { const mx = p.x + p.w / 2, on = Math.abs(player.x - mx) < p.w / 2 && player.y === p.y ? 1 : 0; if (p.kind === 'shroom') put(A.shroomLedge, mx, p.y, { ky: Math.min(1, (430 - p.y + 26) / 270), kx: 1 }); else if (p.kind === 'stone') put(A.stone, mx, p.y); else put(A['branch' + p.w], p.x, p.y, { rot: on * 0.006 }); }
   G.setKeep(0);
   // gras en bloemen: bloemen gaan open waar kleur is
-  for (const g of LEVEL.solids) { const gap = 23, big = g.h > 100; for (let i = Math.max(1, Math.floor((vx0 - g.x) / gap) - 1); i * gap < g.w - 14 && g.x + i * gap < vx1 + 30; i++) { const n = i + g.x, x = g.x + i * gap + rnd(n) * 14, push = Math.max(0, 1 - Math.abs(x - player.x) / 34) * (Math.abs(player.y - g.y) < 20 ? 1 : 0) * Math.sign(x - player.x || 1) * 12, r = rnd(n + 40);
+  for (const g of LEVEL.solids) { const gap = 23, big = !g.block; for (let i = Math.max(1, Math.floor((vx0 - g.x) / gap) - 1); i * gap < g.w - 14 && g.x + i * gap < vx1 + 30; i++) { const n = i + g.x, x = g.x + i * gap + rnd(n) * 14, push = Math.max(0, 1 - Math.abs(x - player.x) / 34) * (Math.abs(player.y - g.y) < 20 ? 1 : 0) * Math.sign(x - player.x || 1) * 12, r = rnd(n + 40);
     if (r < 0.42) put(A.grass, x, g.y + 5, { k: 0.55 + rnd(n + 3) * 0.55, sway: wind(n * 0.3, 3) + push }); else if (big && r > 0.93) put(A.glowbell, x, g.y + 4, { k: 0.75 + rnd(n) * 0.3, sway: wind(n, 3) + push });
     if (r > 0.36 && r < 0.93) { const k = alive(x, g.y) * (0.5 + rnd(n + 7) * 0.45); if (k > 0.03) put(A['flower' + Math.floor(rnd(n + 11) * 4)], x + 5, g.y + 4, { k, sway: wind(n, 2.5) + push }); } } }
   // brug
@@ -104,10 +105,21 @@ export function render(state, w, settings) {
   LEVEL.sparks.forEach(([x, y0], i) => { if (s.sparks.includes(i) || x < vx0 - 60 || x > vx1 + 60) return; const y = y0 + Math.sin(t * 2 + i) * 4; light(x, y, 46 + Math.sin(t * 3 + i) * 5, [1, 0.8, 0.34], 0.62, 0.3); put(A.flare, x, y, { k: 0.62 + 0.12 * Math.sin(t * 4 + i), rot: t * 0.5 + i, tint: [1, 0.94, 0.7], a: 0.8, solid: 0 }); put(A.spark, x, y, { kx: Math.cos(t * 1.8 + i) * 0.35 + 0.65, k: 1 }); for (let j = 0; j < 3; j++) { const a = t * 1.6 + j * 2.09 + i; light(x + Math.cos(a) * 19, y + Math.sin(a) * 8, 5, [1, 0.95, 0.7], 0.9); } });
   if (!s.seed && !s.restored) { const { x } = LEVEL.seed, y = LEVEL.seed.y + Math.sin(t * 2) * 4; light(x, y, 100 + Math.sin(t * 3) * 10, [0.62, 1, 0.4], 0.75, 0.2); put(A.flare, x, y, { k: 1.4, rot: t * 0.3, tint: [0.85, 1, 0.6], a: 0.8, solid: 0 }); put(A.seed, x, y); }
   if (!s.crownFound) { light(LEVEL.crown.x, LEVEL.crown.y, 60, [1, 0.6, 0.8], 0.5); put(A.crown, LEVEL.crown.x, LEVEL.crown.y + 14 + Math.sin(t * 2) * 3, { k: 0.95 }); }
+  // windbloem met de vleugels
+  const wf = LEVEL.windflower; put(A.windflower, wf.x, wf.y + 2, { sway: wind(3, 4), k: 1.05 });
+  if (!s.wings) { const y = 330 + Math.sin(t * 2) * 6; light(wf.x, y, 120 + Math.sin(t * 3) * 10, [1, 0.6, 0.9], 0.6, 0.2); put(A.flare, wf.x, y, { k: 1.5, rot: t * 0.3, tint: [1, 0.8, 0.95], a: 0.8, solid: 0 }); const fl = 0.35 + 0.65 * Math.abs(Math.sin(t * 5)); for (const e of [-1, 1]) put(A.wing, wf.x, y, { k: 1.5, kx: 1.5 * fl, flip: e, rot: e * -0.1 }); }
+  // schaduwbolletje
+  const sh = state.shade, dizzy = sh.mode === 'dizzy' && !sh.friend; if (sh.x > vx0 - 90 && sh.x < vx1 + 90) {
+    G.setKeep(0); put(A.glow, sh.x, 433, { kx: 0.5, ky: 0.09, tint: [0.03, 0.03, 0.12], a: 0.6 }); G.setKeep(1);
+    light(sh.x, sh.y - 26, 78, sh.friend ? [1, 0.82, 0.35] : sh.mode === 'warn' ? [1, 0.45, 0.6] : [0.62, 0.4, 1], sh.friend ? 0.6 : 0.42, 0.15);
+    figure('shadeling', sh.x, sh.y + 1, (c, x, y) => drawNpc(c, 'shade', x, y, t, { mode: sh.mode, dir: sh.dir, laugh: sh.laugh, friend: sh.friend, spin: sh.time * 14 }), 1.2);
+    if (dizzy) for (let i = 0; i < 3; i++) { const a = t * 3.4 + i * 2.09; put(A.spark, sh.x + Math.cos(a) * 26, 374 + Math.sin(a) * 6, { k: 0.5 }); }
+  }
   // held
   const hy = player.y - 34; if (!low) light(player.x, hy, 96, [1, 0.8, 0.5], 0.07);
   G.setKeep(0); const gy = [...LEVEL.solids, ...LEVEL.ledges].filter((g) => player.x > g.x && player.x < g.x + g.w && g.y >= player.y - 2).reduce((m, g) => Math.min(m, g.y), 999); if (gy < 900) put(A.glow, player.x, gy + 3, { kx: 0.44 - Math.min(0.24, (gy - player.y) / 500), ky: 0.09, tint: [0.03, 0.03, 0.12], a: 0.62 }); G.setKeep(1);
   if (s.seed) { const a = t * 1.5, x = player.x - player.face * 30 + Math.cos(a) * 5, y = player.y - 74 + Math.sin(a * 1.4) * 5; light(x, y, 46, [0.62, 1, 0.4], 0.7); put(A.seed, x, y, { k: 0.55 }); }
+  if (player.wing > 0) { const u = Math.min(1, player.wing * 4), fl = 0.4 + 0.6 * Math.abs(Math.sin(t * 24)), bx = player.x - player.face * 7, by = player.y - 40; light(bx, by, 130, [1, 0.6, 0.9], u * 0.6, 0.2); for (const [e, k] of [[-1, 4.6], [1, 4]]) put(A.wing, bx, by, { k: k * u, kx: k * u * fl, flip: e * player.face, rot: e * player.face * -0.35, a: u }); }
   figure('hero', player.x, player.y + 1, (c, x, y) => drawAnimal(c, s.animal, x, y, t, { run: player.ground ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground, vy: player.vy, face: player.face, crown: s.crownOn, squash: player.squash, happy: state.cheer > 0 }));
   G.setKeep(0);
   if (state.cover > 0.02) for (let i = 0; i < 9; i++) put(A['cover' + i % 2], 680 + i * 24 + rnd(i) * 10, 78 + rnd(i + 30) * 62, { a: state.cover, k: 0.9 + rnd(i) * 0.3, sway: wind(i, 3), flip: i % 2 ? 1 : -1 });
@@ -116,12 +128,12 @@ export function render(state, w, settings) {
   G.setKeep(0);
   // vlinders en vallende bloesem in het levende bos
   if (bloom > 0.3) for (let i = 0; i < 26; i++) { const x = ((rnd(i) * 900 + t * (12 + rnd(i + 3) * 18)) % 900) + cam + w / 2 - 450, y = ((rnd(i + 6) * 460 + t * (22 + rnd(i) * 20)) % 460) - 20; if (Math.abs(x - tr.x) < 900) put(A.petal, x + Math.sin(t + i) * 16, y, { rot: t * (0.8 + rnd(i)) + i, kx: Math.sin(t * 2 + i), k: 0.7, a: Math.min(1, (bloom - 0.3) * 2) }); }
-  for (let i = 0; i < 16; i++) { const bx = 260 + i * 262 + Math.sin(t * 0.4 + i * 2) * 60, by = 350 + Math.sin(t * 0.9 + i) * 34, k = alive(bx, by); if (k > 0.05) { const f = 0.25 + 0.75 * Math.abs(Math.sin(t * 9 + i)); for (const e of [-1, 1]) put(A.wing, bx, by, { kx: f * k * 0.62, k: k * 0.62, flip: e, rot: 0.25 }); } }
+  for (let i = 0; i < 21; i++) { const bx = 260 + i * 262 + Math.sin(t * 0.4 + i * 2) * 60, by = 350 + Math.sin(t * 0.9 + i) * 34, k = alive(bx, by); if (k > 0.05) { const f = 0.25 + 0.75 * Math.abs(Math.sin(t * 9 + i)); for (const e of [-1, 1]) put(A.wing, bx, by, { kx: f * k * 0.62, k: k * 0.62, flip: e, rot: 0.25 }); } }
 
   // --- water, daarna pas de voorgrond ---
-  const ponds = [[1500, 1690], [2500, 2900]].filter(([a, b]) => b > cam && a < cam + w), wl = 466 - camY;
+  const ponds = PONDS.filter(([a, b]) => b > cam && a < cam + w), wl = 466 - camY;
   if (ponds.length && V(wl) > 0) { G.water({ line: V(wl), bottom: Math.max(-0.02, V(546)), t, wx: cam, px: w, spans: ponds.map(([a, b]) => [U(a - 3 - cam), U(b + 3 - cam)]) }); for (const g of ponds) for (const [x, f] of [[g[0], 1], [g[1], -1]]) put(A.cliff, x, 430, { flip: f }); }
-  if (state.target) { G.setKeep(1); const { x, y } = state.target, by = y - 122 + Math.sin(t * 5) * 4; light(x, by, 48, gold, 0.4); put(A.bubble, x, by); const gs = (glyphs[state.glyph] ||= glyphSprite(G, state.glyph)); put(gs, x, by, { k: 0.8 }); G.setKeep(0); }
+  const tg = state.target || state.tip; if (tg) { G.setKeep(1); const { x, y } = tg, by = y - 122 + Math.sin(t * 5) * 4; light(x, by, 48, gold, 0.4); put(A.bubble, x, by); const gs = (glyphs[tg.glyph] ||= glyphSprite(G, tg.glyph)); put(gs, x, by, { k: 0.8 }); G.setKeep(0); }
 
   // --- voorgrond, onscherp ---
   G.setView(base); vx0 = 0; vx1 = w; const dark = [0.3, 0.42, 0.55];

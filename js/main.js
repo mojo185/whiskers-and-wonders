@@ -55,7 +55,7 @@ function talk(id, name, lines) {
   dialog = { lines, i: 0 };
   $('who').textContent = name; $('dialog').hidden = false;
   const p = $('portrait').getContext('2d'); p.clearRect(0, 0, 120, 120);
-  p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'owl' ? 45 : 50, id === 'owl' ? 104 : 72, 1); p.restore();
+  p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'hog' ? 50 : 45, id === 'owl' ? 104 : 72, 1); p.restore();
   world.player.vx = 0; showLine();
 }
 function advance() {
@@ -161,6 +161,7 @@ function controlsMenu(back) {
     html: `<table><tr><td></td><td>👆 Scherm</td><td>🎮 Controller</td><td>⌨️ Toetsen</td></tr>
       <tr><td>Lopen</td><td>ronde stick</td><td>linkerstick / pijltjes</td><td>← → of A D</td></tr>
       <tr><td>Springen</td><td>⤒</td><td>A / ✕</td><td>spatie</td></tr>
+      <tr><td>Vlindersprong</td><td>⤒ ⤒</td><td>A A</td><td>2× spatie</td></tr>
       <tr><td>Doe iets</td><td>✋</td><td>X / □</td><td>E of Enter</td></tr>
       <tr><td>Pauze</td><td>❚❚</td><td>Start</td><td>Esc</td></tr></table>`,
     items: [{ label: '↩ Terug', go: back }], back,
@@ -209,8 +210,8 @@ async function boot() {
 window.__ww = { ready: false, get world() { return world; }, get dialog() { return dialog; }, store,
   view(v, animal) {
     closeMenu(); dialog = null; $('dialog').hidden = true;
-    const w = createWorld({ ...store.newSave(animal), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored }, { save() {}, talk() {}, toast() {}, restored() {} });
-    Object.assign(w.player, { x: v.x, y: v.y || 430 }); w.bridgeGrow = v.bridgeGrow ?? w.bridgeGrow; w.t = 2; if (v.y) w.cover = 0; w.follow(viewW); if (v.bloom) { w.bloom = v.bloom; if (v.bloom < 1) w.update = () => {}; }
+    const w = createWorld({ ...store.newSave(animal), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored, wings: !!v.wings, shadeFriend: !!v.friend }, { save() {}, talk() {}, toast() {}, restored() {} });
+    Object.assign(w.player, { x: v.x, y: v.y || 430 }); w.bridgeGrow = v.bridgeGrow ?? w.bridgeGrow; w.t = 2; if (v.y) w.cover = 0; w.follow(viewW); if (v.mode) { w.shade.mode = v.mode; w.update = () => {}; } if (v.wing) { w.player.ground = false; w.player.vy = -200; w.player.wing = 0.3; w.update = () => {}; } if (v.bloom) { w.bloom = v.bloom; if (v.bloom < 1) w.update = () => {}; }
     world = w;
   } };
 

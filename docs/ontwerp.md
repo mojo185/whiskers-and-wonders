@@ -8,6 +8,10 @@
 - Vereist WebGL2 (iOS 15+, gangbare Android-browsers). De resolutie zakt vanzelf als het toestel het niet bijhoudt; *Zuinige beelden* zet gloed en mist uit.
 - Beelden en geluid worden door de code gemaakt. Voorlezen gebruikt de stem van het toestel (of die offline werkt verschilt per toestel).
 
+- **Vlindersprong (dubbele sprong):** gekregen bij de windbloem, meteen te oefenen op een muur en een vijver zonder gevaar. Opent ook een hoge tak in het begingebied.
+- **Schaduwbolletje:** huppelt, kondigt aan (trilt), rolt, is dan duizelig. Drie keer kietelen (✋ of erop springen) maakt het je vriend. Botsen duwt je opzij, je verliest niets; na vier botsingen rolt het trager. Je mag er ook overheen springen.
+- **Opslag versie 2:** oude spellen worden omgezet; wie al voorbij de oefenmuur was, krijgt de vleugels.
+
 ## Structuur
 | Bestand | Taak |
 |---|---|
@@ -33,7 +37,7 @@
 
 ## Nog te doen
 - Testen door een kind, op echte toestellen en met echte Bluetooth-controllers.
-- Uit de MVP: nog minstens 2 puzzels, 1 geheim, een kleine vijand, een finale-uitdaging, een ontgrendelbare vaardigheid, een groter dorp.
+- Uit de MVP: nog minstens 2 puzzels, 1 geheim, een finale-uitdaging en een groter dorp.
 - Controllerknoppen staan in gesprekken en bedieningsscherm, nog niet als icoon boven voorwerpen.
 - Muziek is eenvoudig; per gebied komt een eigen thema.
 - Taal staat nog niet in een apart vertaalbestand (menuteksten zitten in main.js).

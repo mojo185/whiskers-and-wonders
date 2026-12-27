@@ -1,5 +1,5 @@
 // Lokale, versieerbare opslag. Eerst een reservekopie, dan pas het echte vak.
-const VERSION = 1;
+const VERSION = 2;
 const key = (i) => `ww.slot.${i}`;
 const memory = {};
 
@@ -12,12 +12,14 @@ function set(k, v) {
 
 export function newSave(animal) {
   return { version: VERSION, animal, checkpoint: 0, talkedOwl: false, bridge: false, seed: false,
-    restored: false, crownFound: false, crownOn: false, sparks: [] };
+    restored: false, wings: false, shadeFriend: false, crownFound: false, crownOn: false, sparks: [] };
 }
 function migrate(d) {
   if (!d || typeof d !== 'object' || !d.animal) return null;
-  // toekomstige versies: hier stap voor stap omzetten
-  return { ...newSave(d.animal), ...d, version: VERSION };
+  const s = { ...newSave(d.animal), ...d, version: VERSION };
+  // versie 1 kende de oefenmuur niet: wie er al voorbij was, krijgt de vleugels mee
+  if ((d.version || 1) < 2 && (d.checkpoint === 5 || d.restored)) s.wings = true;
+  return s;
 }
 function parse(text) { try { return migrate(JSON.parse(text)); } catch { return null; } }
 

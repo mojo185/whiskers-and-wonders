@@ -49,6 +49,9 @@ export function sfx(name, freq) {
   const t = ctx.currentTime;
   const notes = (list, gap, dur, type = 'triangle') => list.forEach((f, i) => tone(f, t + i * gap, dur, type, 0.4, sfxGain));
   if (name === 'jump') tone(280, t, 0.16, 'sine', 0.35, sfxGain, 560);
+  else if (name === 'flutter') { tone(420, t, 0.2, 'sine', 0.32, sfxGain, 900); tone(840, t + 0.06, 0.16, 'triangle', 0.14, sfxGain, 1400); }
+  else if (name === 'giggle') notes([700, 880, 740, 990], 0.08, 0.1, 'sine');
+  else if (name === 'boing') tone(180, t, 0.26, 'sine', 0.4, sfxGain, 520);
   else if (name === 'land') tone(130, t, 0.08, 'sine', 0.3, sfxGain, 70);
   else if (name === 'spark') notes([988, 1319], 0.07, 0.18, 'sine');
   else if (name === 'note') notes([freq], 0, 0.5);
