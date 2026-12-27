@@ -35,6 +35,7 @@ export function valleyWorld(e) {
     if (bloom > 0.1) for (let i = 0; i < 14; i++) light(B.x - 170 + i * 26, 190 + Math.abs(i - 6.5) * 1.5, 13 + Math.sin(t * 5 + i * 2) * 4, TINT[i % 3], bloom, 0.4);
     G.setKeep(0);
   }
+  if (seen(V.sub - 220, V.sub + 220)) { G.setKeep(q.restored ? 1 : 0.25); put(A.duikboot, V.sub + 6, 330 + Math.sin(t * 1.6) * 5, { k: 0.86, rot: Math.sin(t * 1.1) * 0.03 }); put(A.badkuip, V.sub, 434); if (q.restored) for (let i = 0; i < 7; i++) { const u = (t * 0.22 + i / 7) % 1; put(A.bel, V.sub - 110 + i * 36 + Math.sin(t + i) * 8, 330 - u * 150, { k: 0.3 + (i % 3) * 0.16, a: 1 - u }); } G.setKeep(0); }
   // tandwielbord
   const g = V.gears; if (seen(2080, 2900)) {
     put(A.bord, 2598, 434); G.setKeep(1);

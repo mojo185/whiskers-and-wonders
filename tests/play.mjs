@@ -117,8 +117,10 @@ check(['hop', 'warn', 'roll', 'dizzy'].every((m) => modes.has(m)), `bolletje doo
 check(bol.friend && s.shadeFriend, `bolletje is een vriend na ${bol.tickles}x kietelen (${bol.bumps} botsingen)`);
 check(s.sparks.length >= before, 'niets kwijtgeraakt door botsingen');
 // erop springen telt ook
-await p.evaluate(() => { const w = window.__ww.world; w.shade.friend = false; w.shade.tickles = 0; w.shade.laugh = 0; w.shade.mode = 'dizzy'; w.shade.time = 0; w.player.x = w.shade.x; w.player.y = 300; w.player.vy = 0; w.player.ground = false; });
-await p.waitForTimeout(450); check((await sh()).tickles >= 1, 'op het bolletje springen kietelt ook');
+await p.evaluate(() => { const w = window.__ww.world; w.shade.friend = false; w.shade.tickles = 0; w.shade.laugh = 0; w.shade.mode = 'dizzy'; w.shade.time = 0; w.player.x = w.shade.x; w.player.y = 300; w.player.vx = 0; w.player.vy = 0; w.player.ground = false; });
+// wachten op het resultaat, niet op de klok: een hapering van de testcomputer telt niet als fout
+for (let i = 0; i < 40 && (await sh()).tickles < 1; i++) await p.waitForTimeout(60);
+check((await sh()).tickles >= 1, 'op het bolletje springen kietelt ook');
 await p.evaluate(() => { window.__ww.world.shade.friend = true; });
 // lichtpuzzel
 await walk(4560); await walk(5100); s = await st(p); check(s.x < 5030, `bloemenpoort houdt tegen (x=${Math.round(s.x)})`);

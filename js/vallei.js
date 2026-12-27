@@ -3,12 +3,12 @@ import { sfx } from './audio.js';
 import { createCore } from './kern.js';
 
 export const VALLEY = {
-  area: 'vallei', width: 6700, train: 120,
+  area: 'vallei', width: 7060, train: 120, sub: 6880,
   solids: [
     { x: -100, y: 430, w: 1300, h: 300 },
     { x: 520, y: 350, w: 80, h: 80, cube: 0 }, { x: 600, y: 270, w: 80, h: 160, cube: 1 }, { x: 680, y: 350, w: 80, h: 80, cube: 2 },
     { x: 1940, y: 430, w: 1360, h: 300 },
-    { x: 4150, y: 430, w: 2650, h: 300 },
+    { x: 4150, y: 430, w: 3010, h: 300 },
   ],
   ledges: [
     { x: 3665, y: 405, w: 150, kind: 'plank' }, { x: 3650, y: 50, w: 170, kind: 'plank' },
@@ -139,6 +139,7 @@ export function createValley(save, hooks) {
     const G = V.gears, T = V.tracks, b = state.blik;
     return [
       { x: V.train, y: 430, glyph: '🚂', far: 80, go: () => hooks.travel('bos') },
+      ...(q.restored ? [{ x: V.sub, y: 430, glyph: '🚢', far: 90, go: () => hooks.travel('zee') }] : []),
       ...V.npcs.map((n) => ({ x: n.x, y: 430, glyph: '💬', go: () => talk(n.id) })),
       ...(q.gate ? [] : [...G.pick.map(([x], i) => i).filter(lying).map((i) => ({ x: G.pick[i][0], y: 430, glyph: '✋', go: () => takeGear(i) })), ...G.axle.map(([x], i) => i).filter((i) => !state.gears[i]).map((i) => ({ x: G.axle[i][0], y: 430, glyph: state.carry === null ? '?' : '⚙️', far: 56, go: () => placeGear(i) }))]),
       ...(q.tracks || state.ride ? [] : [{ x: T.go, y: 430, glyph: '🚂', go: ride }, ...T.levers.map((x, i) => ({ x, y: 430, glyph: '🔀', go: () => flip(i) }))]),

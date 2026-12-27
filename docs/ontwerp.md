@@ -34,6 +34,17 @@
 - Fout tandwiel of verkeerd spoor kost niets; na een paar pogingen licht de juiste plek op.
 - **Kapitein Blik:** roze cirkels tonen waar hij rent; op de planken sta je veilig. Drie keer kietelen terwijl hij duizelig is.
 
+## Onderwaterwereld (derde gebied)
+
+Heenreis: de duikboot in de badkuip rechts van de Speeldoos, zodra die weer speelt, of via Pauze > Reizen.
+
+1. Sil Schildpad legt het zwemmen uit: stick of pijltjes in alle richtingen, de springknop is een slag omhoog. Loslaten is stil zweven. Er is geen zuurstof of tijd.
+2. Vijf verdwaalde visjes volgen je naar Mama Vis; dan gaat het zeewier open.
+3. Twee stroomwielen keren de stroming om. Tegen een omgekeerde stroom in zwemmen kan altijd, dus je zit nooit vast.
+4. Het lichtkwalletje is de nieuwe vaardigheid: het geeft licht en opent de diepere, donkere grot met drie lampplanten.
+5. Inktje de octopus: zijn bellen worden eerst met stippen aangekondigd; drie keer kietelen en hij wordt een vriend.
+6. De Maanparel terug in de oester brengt de kleur terug. Geheim: de duikbril in het scheepswrak.
+
 ## Gebieden toevoegen
 `js/kern.js` bevat alles wat elk gebied deelt (beweging, zweven, deeltjes, camera). Een gebied bestaat uit: spelregels en leveldata (`vallei.js`), beelden (`art-vallei.js`, pas geladen bij het reizen) en opbouw (`render-vallei.js`). Bij het reizen worden de beelden van het vorige gebied uit het geheugen verwijderd.
 
@@ -50,6 +61,7 @@
 | js/kern.js | gedeelde beweging, camera, deeltjes |
 | js/world.js | het Fluisterbos: interacties, puzzels, voortgang |
 | js/vallei.js, art-vallei.js, render-vallei.js | de Speelgoedvallei |
+| js/zee.js, art-zee.js, render-zee.js, characters-zee.js | de Onderwaterwereld |
 | js/render.js | beeldopbouw in lagen, camera, wat waar staat |
 | js/gl.js | WebGL2: sprites, spiegelend water, gloed, zonnestralen, kleurgolf |
 | js/art.js | schildert alle decorstukken bij het opstarten |

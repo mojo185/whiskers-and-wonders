@@ -68,7 +68,7 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
   function collectSparks() { level.sparks.forEach(([x, y], i) => { if (!prog.sparks.includes(i) && near(x, y)) { prog.sparks.push(i); sfx('spark'); burst(x, y, '#ffe27a'); persist(); } }); }
   // kiest het dichtstbijzijnde ding waar je iets mee kunt doen
   function aim(list) {
-    let best = null; for (const o of list) { const d = Math.abs(o.x - p.x); if (d < (o.far || 48) && Math.abs(o.y - p.y) < 40 && (!best || d < Math.abs(best.x - p.x))) best = o; }
+    let best = null; for (const o of list) { const d = Math.abs(o.x - p.x); if (d < (o.far || 48) && Math.abs(o.y - p.y) < (o.fary || 40) && (!best || d < Math.abs(best.x - p.x))) best = o; }
     state.target = best; state.glyph = best?.glyph || ''; if (consume('use')) best?.go();
   }
   function common(dt, viewW) {
@@ -81,7 +81,8 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
   // tijdens een gesprek: netjes naast elkaar staan en de camera komt dichterbij
   state.partners = () => [];
   state.idle = (dt, viewW, lift = 0) => {
-    state.t += dt; state.target = state.tip = null; state.lift += (lift - state.lift) * Math.min(1, dt * 4); state.zoom += (1.32 - state.zoom) * Math.min(1, dt * 3);
+    state.t += dt; state.target = state.tip = null; if (state.swim) lift = Math.max(0, (state.player.y - (state.camY || 0) - 450) * 1.32 + 200); // in zee: diertje altijd boven het tekstvak, nooit uit beeld
+    state.lift += (lift - state.lift) * Math.min(1, dt * 4); state.zoom += (1.32 - state.zoom) * Math.min(1, dt * 3);
     const n = state.partners().find((o) => Math.abs(o.x - p.x) < 75);
     if (n && p.ground) { const side = p.x <= n.x ? -1 : 1, d = n.x + side * 66 - p.x; p.vx = Math.abs(d) > 3 ? Math.sign(d) * 110 : 0; p.x += Math.abs(d) > 3 ? p.vx * dt : 0; p.face = p.vx ? Math.sign(p.vx) : -side; } else p.vx = 0;
     state.follow(viewW, Math.min(1, dt * 4));

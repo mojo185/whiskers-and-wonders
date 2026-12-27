@@ -33,7 +33,7 @@ void main(){ vec2 s=gl_FragCoord.xy/res; if(s.x<span.x||s.x>span.y||s.y>line) di
 const COPY_FS = `#version 300 es
 precision mediump float; uniform sampler2D tex; in vec2 uv; out vec4 o; void main(){ o=texture(tex,uv); }`;
 const FINAL_FS = `#version 300 es
-precision highp float; uniform sampler2D tex, glow, rays; uniform vec2 res, hero, wave; uniform vec2 px; uniform float rich, sharp, heroR, waveR, full, t, fxOn, asp; in vec2 uv; out vec4 o;
+precision highp float; uniform sampler2D tex, glow, rays; uniform vec2 res, hero, wave; uniform vec2 px; uniform float dark; uniform vec4 lamps[5]; uniform float rich, sharp, heroR, waveR, full, t, fxOn, asp; in vec2 uv; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){ vec4 s=texture(tex,uv); vec3 c=s.rgb;
  if(sharp>.001){ // contrast-adaptieve verscherping (CAS) na opschalen
@@ -55,6 +55,7 @@ void main(){ vec4 s=texture(tex,uv); vec3 c=s.rgb;
  c=mix(cold,warm,k);
  float edge=exp(-pow((lw-waveR+.05)/.035,2.))*step(.001,waveR)*(1.-full); c+=edge*vec3(1.,.82,.45)*.9; }
  c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.3); // zacht contrast
+ if(dark>.01){ float L=0.; for(int i=0;i<5;i++) L=max(L,lamps[i].w*smoothstep(lamps[i].z,lamps[i].z*.25,length((uv-lamps[i].xy)*vec2(asp,1.)))); c=mix(c,c*vec3(.30,.33,.50)+vec3(.015,.02,.06),dark*(1.-L)); } // duisternis met lichtkringen
  float v=length((uv-.5)*vec2(1.05,1.)); c*=1.-smoothstep(.42,.95,v)*.22;
  c+=(h(uv*res+t)-.5)/160.;
  o=vec4(c,1.); }`;
@@ -166,7 +167,7 @@ export function createGL(canvas) {
     }
     pass(P.final, null, T.scene.t, (p) => {
       bind(1, T.c.t); gl.uniform1i(p.u('glow'), 1); bind(2, T.r.t); gl.uniform1i(p.u('rays'), 2); gl.activeTexture(gl.TEXTURE0);
-      gl.uniform2f(p.u('px'), 1 / W, 1 / H); gl.uniform1f(p.u('rich'), o.rich || 0); gl.uniform1f(p.u('sharp'), Math.min(0.17, Math.max(0, canvas.width / W - 1) * 0.3)); gl.uniform2f(p.u('res'), canvas.width, canvas.height); gl.uniform2fv(p.u('hero'), o.hero); gl.uniform2fv(p.u('wave'), o.wave);
+      gl.uniform2f(p.u('px'), 1 / W, 1 / H); gl.uniform1f(p.u('rich'), o.rich || 0); gl.uniform1f(p.u('dark'), o.dark || 0); if (o.lights) gl.uniform4fv(p.u('lamps'), o.lights); gl.uniform1f(p.u('sharp'), Math.min(0.17, Math.max(0, canvas.width / W - 1) * 0.3)); gl.uniform2f(p.u('res'), canvas.width, canvas.height); gl.uniform2fv(p.u('hero'), o.hero); gl.uniform2fv(p.u('wave'), o.wave);
       gl.uniform1f(p.u('heroR'), o.heroR); gl.uniform1f(p.u('waveR'), o.waveR); gl.uniform1f(p.u('full'), o.full);
       gl.uniform1f(p.u('t'), o.t % 1000); gl.uniform1f(p.u('fxOn'), o.fx ? 1 : 0); gl.uniform1f(p.u('asp'), W / H);
     });

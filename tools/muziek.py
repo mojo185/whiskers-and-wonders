@@ -258,6 +258,46 @@ def blikmars(): # opwindmars: stoer en grappig
     for at, p, d in melody(MARS_MEL): m.add(clarinet(hz(p), d * b * .72), at * b + hum(.004), .24 * vel(.05), .12, .28); m.add(flute(hz(p + 12), d * b * .7), at * b + hum(.004), .1, .3, .35)
     return m.out()
 
+# --- Onderwaterwereld ---
+ZEE_AKK = 'Cmaj9|Am7|Fmaj7|G6|Em7|Am7|Dm9|G7sus|Cmaj9|Em7|Fmaj7|Fm6|Em7|Am7|Dm7 G7|C6'
+ZEE_MEL = '''E5:2 G5:1 D5:1|C5:3 -:1|A4:1 C5:1 E5:2|D5:3 -:1|B4:1 D5:1 G5:2|E5:3 -:1|F5:1 E5:1 D5:1 A4:1|D5:2 C5:2|
+E5:2 G5:1 C6:1|B5:2 G5:2|A5:1 G5:1 E5:2|F5:1 D5:1 Ab4:2|G4:1 B4:1 E5:2|C5:2 E5:2|D5:1 F5:1 B4:2|C5:3 -:1'''
+ZEE_ECHO = '-:4|-:2 G5:.5 C6:.5 E6:1|-:4|-:3 B5:.5 E6:.5|-:4|-:2 E6:.5 C6:.5 A5:1|-:4|-:2 G5:1 D6:1|-:4|-:2 -:1 D6:.5 B5:.5|-:4|-:2 D6:1 C6:1|-:4|-:2 E6:.5 G6:.5 C6:1|-:4|-:1 G5:.5 C6:.5 E6:1 G6:1'
+def lied(f0, f1, d): # verre walviszang
+    t = T(d); f = f0 * (f1 / f0) ** (0.5 - 0.5 * np.cos(np.pi * t / d)); ph = 2 * np.pi * np.cumsum(f * (1 + .008 * np.sin(2 * np.pi * 4 * t))) / SR
+    return (np.sin(ph) + .22 * np.sin(2 * ph)) * np.sin(np.pi * t / d) ** 1.3
+def zee():
+    bpm = 72; b = 60 / bpm; m = Mix(16 * 4 * b); t = 0
+    for i, bar in enumerate(bars(ZEE_AKK)):
+        for c, n in bar:
+            root, v = chord(c, 52); lo = root - 12 if root >= 50 else root; lo = lo if lo >= 38 else lo + 12
+            for p in v[:4]: m.add(strings(hz(p), n * b), t * b, .17, (p % 5 - 2) * .24, .6)
+            m.add(bass(hz(lo), n * b), t * b + hum(), .26, 0, .15); up = v + [x + 12 for x in v]
+            for k in range(int(n * 3)): m.add(kalimba(hz(up[[0, 2, 4, 5, 3, 1][k % 6] % len(up)] + 12), 1), (t + k / 3) * b + hum(.012), .085 * vel(.15), .5 * np.sin(k * 1.1 + i), .6)
+            t += n
+    for at, p, d in melody(ZEE_MEL): m.add(flute(hz(p), d * b * .97), at * b + hum(.014), .25 * vel(.04), -.06, .65)
+    for at, p, d in melody(ZEE_ECHO): m.add(celesta(hz(p), 1), at * b + hum(.01), .15 * vel(), .4, .7)
+    for at, a, z in ((13, 220, 165), (29, 196, 294), (45, 247, 185), (60, 165, 220)): m.add(lied(a, z, 3.4), at * b, .1, -.6, 1.1)
+    return m.out()
+def zeefeest(): # eilandfeestje: zelfde melodie, dansend
+    bpm = 116; b = 60 / bpm; m = Mix(16 * 4 * b, 4); t = 0
+    for i, bar in enumerate(bars(ZEE_AKK)):
+        for c, n in bar:
+            root, v = chord(c, 55); lo = root - 12 if root >= 50 else root; lo = lo if lo >= 38 else lo + 12
+            for k in ((0, 1.5, 3) if n == 4 else (0, 1.5)): m.add(bass(hz(lo if k != 1.5 else (lo + 7 if lo + 7 < 53 else lo - 5)), b), (t + k) * b + hum(.004), .34, 0, .08)
+            for k in ((.5, 1, 2, 2.5, 3.5) if n == 4 else (.5, 1)):
+                for j, p in enumerate(v[:4]): m.add(guitar(hz(p), .3), (t + k) * b + j * .008, .11 * vel(), -.4, .2)
+            for p in v[:3]: m.add(strings(hz(p + 12), n * b), t * b, .05, (p % 5 - 2) * .25, .5)
+            t += n
+        for k in range(8): m.add(shaker(1 if k % 2 else .55, .035), (i * 4 + k / 2) * b, .09, .5, .1)
+        for k in (0, .75, 1.5, 2.5, 3): m.add(tok(980 if k % 1 else 720), (i * 4 + k) * b, .05, -.5, .2)
+    for at, p, d in melody(ZEE_MEL):
+        n = max(1, int(d)); 
+        for k in range(n): m.add(kalimba(hz(p), 1), (at + k) * b + hum(.005), (.34 if k == 0 else .16) * vel(), .1, .3)
+        m.add(flute(hz(p), d * b * .9), at * b + hum(.006), .2 * vel(.04), -.1, .35)
+    for at, p, d in melody(ZEE_ECHO): m.add(glock(hz(p), 1), at * b + hum(.004), .12 * vel(), .45, .4)
+    return m.out()
+
 # ---------- natuur ----------
 def loopnoise(sec, lo, hi, seed): # ruis die precies rond is
     n = int(sec * SR); r = np.random.default_rng(seed); X = np.fft.rfft(r.standard_normal(n)); f = np.fft.rfftfreq(n, 1 / SR); X *= 1 / (1 + (f / hi) ** 4) * (f / lo) ** 2 / (1 + (f / lo) ** 2); y = np.fft.irfft(X, n); return y / np.abs(y).max()
@@ -308,6 +348,7 @@ def fx():
     S['vlieg'] = wrap(.55, [(rustle(.05, 700, 3600, 90 + i), i * .062, .2 - i * .018) for i in range(7)], .15)
     S['tik'] = wrap(.4, [(tok(1300), 0, .4), (tok(900), .07, .4), (glock(n('A5'), 1), .07, .12)], .15)
     S['toet'] = wrap(1.1, [(flute(n(p), d), at, .26) for at, d in ((0, .16), (.24, .5)) for p in ('A4', 'C5', 'F5')], .35)
+    S['bubbel'] = wrap(.5, [(glide(340 + i * 90, 620 + i * 150, .07), i * .06, .28 - i * .03) for i in range(5)], .2)
     S['knikker'] = wrap(.9, [(glock(n(p), 1), i * .055 + (i % 3) * .012, .2 - i * .012) for i, p in enumerate(('C6', 'G6', 'E6', 'A5', 'D6', 'B5', 'F6', 'C6', 'G5'))], .15)
     return S
 
@@ -317,7 +358,7 @@ def write_wav(path, x, sr=SR):
     with wave.open(path, 'wb') as w: w.setnchannels(x.shape[0]); w.setsampwidth(2); w.setframerate(sr); w.writeframes(d.tobytes())
 def main():
     meta = {'loops': {}, 'fx': {}}; tmp = '/tmp/ww-muziek'; os.makedirs(tmp, exist_ok=True); PRE = .5
-    for name, fn, lufs, rate in (('bos', bos, -19, '112k'), ('blij', blij, -18, '112k'), ('dorp', dorp, -18.5, '112k'), ('wolk', wolk, -18.5, '112k'), ('speelgoed', speelgoed, -19, '112k'), ('feest', feest, -18, '112k'), ('blik', blikmars, -18.5, '112k'), ('wind', wind, -30, '64k'), ('vogels', vogels, -30, '64k'), ('water', water, -26, '64k')):
+    for name, fn, lufs, rate in (('bos', bos, -19, '112k'), ('blij', blij, -18, '112k'), ('dorp', dorp, -18.5, '112k'), ('wolk', wolk, -18.5, '112k'), ('speelgoed', speelgoed, -19, '112k'), ('feest', feest, -18, '112k'), ('blik', blikmars, -18.5, '112k'), ('zee', zee, -19, '112k'), ('zeefeest', zeefeest, -18, '112k'), ('wind', wind, -30, '64k'), ('vogels', vogels, -30, '64k'), ('water', water, -26, '64k')):
         y = fn(); y = np.stack([band(np.tile(c, 2), 32)[len(c):] for c in y]); wav = f'{tmp}/{name}.wav'; y /= np.abs(y).max() / .7; write_wav(wav, y)
         r = subprocess.run(['ffmpeg', '-hide_banner', '-i', wav, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr; I = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1])
         y *= 10 ** ((lufs - I) / 20); pk = np.abs(y).max()

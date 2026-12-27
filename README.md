@@ -3,7 +3,7 @@
 Een warm avontuur in een bos dat zijn kleur kwijt is, voor spelers van ongeveer 6 jaar.
 Geen reclame, geen aankopen, geen tracking, geen account. Werkt offline.
 
-**Status: twee gebieden speelbaar (Fluisterbos en Speelgoedvallei). Nog in ontwikkeling.**
+**Status: drie gebieden speelbaar (Fluisterbos, Speelgoedvallei en Onderwaterwereld). Nog in ontwikkeling.**
 
 ## Online zetten met GitHub Pages
 Repo → **Settings** → **Pages** → *Deploy from a branch* → `main` en `/ (root)` → **Save**.
@@ -20,3 +20,4 @@ Open het spel één keer met internet; daarna werkt het offline.
     python3 -m http.server 8000      # open http://localhost:8000
     node tests/play.mjs              # speelt het Fluisterbos uit (heeft Playwright nodig)
     node tests/vallei.mjs            # speelt de Speelgoedvallei uit
+    node tests/zee.mjs               # speelt de Onderwaterwereld uit

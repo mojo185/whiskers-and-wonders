@@ -1,8 +1,8 @@
 // Eén invoerlaag voor toetsenbord, controller en touchscreen.
-export const input = { x: 0, jumpHeld: false, device: matchMedia('(pointer:coarse)').matches ? 'touch' : 'keys' };
+export const input = { x: 0, y: 0, jumpHeld: false, device: matchMedia('(pointer:coarse)').matches ? 'touch' : 'keys' };
 const pressed = new Set();
 const keys = new Set();
-const touch = { x: 0, jump: false };
+const touch = { x: 0, y: 0, jump: false };
 let prevPad = {}, listeners = [];
 
 export const consume = (a) => pressed.delete(a);
@@ -23,13 +23,13 @@ addEventListener('keydown', (e) => {
   if (!e.repeat) m.forEach(press);
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code.startsWith('Shift')) keys.delete('Shift'); });
-addEventListener('blur', () => { keys.clear(); touch.x = 0; touch.jump = false; });
+addEventListener('blur', () => { keys.clear(); touch.x = touch.y = 0; touch.jump = false; });
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') setDevice('touch'); }, true);
 addEventListener('gamepaddisconnected', () => { prevPad = {}; listeners.forEach((f) => f('lost')); });
 
 function readPad() {
   const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
-  const out = { x: 0, jump: false };
+  const out = { x: 0, y: 0, jump: false };
   const now = {};
   for (const p of pads) {
     const b = (i) => !!p.buttons[i]?.pressed;
@@ -37,6 +37,7 @@ function readPad() {
     if (Math.abs(ax) < 0.25) ax = 0;
     if (b(14)) ax = -1; if (b(15)) ax = 1;
     if (ax) out.x = ax;
+    const vy = b(12) ? -1 : b(13) ? 1 : Math.abs(ay) < 0.25 ? 0 : ay; if (vy) out.y = vy;
     if (b(0)) out.jump = true;
     Object.assign(now, {
       a: now.a || b(0), b: now.b || b(1), x: now.x || b(2), y: now.y || b(3), start: now.start || b(9),
@@ -58,6 +59,7 @@ export function pollInput() {
   if (keys.has('ArrowRight') || keys.has('KeyD')) x += 1;
   if (keys.has('Shift')) x *= 0.45;
   input.x = x || pad.x || touch.x;
+  const y = (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0); input.y = y || pad.y || touch.y;
   input.jumpHeld = keys.has('Space') || keys.has('ArrowUp') || keys.has('KeyW') || pad.jump || touch.jump;
 }
 
@@ -75,8 +77,9 @@ export function setupTouch() {
     if (Math.abs(dx) > R) { const over = dx - Math.sign(dx) * R; ox += over; dx -= over; const m = /translate\(([-\d.]+)px,([-\d.]+)px\)/.exec(base.style.transform); base.style.transform = `translate(${(m ? +m[1] : 0) + over}px,${m ? +m[2] : 0}px)`; }
     dy = Math.max(-R, Math.min(R, dy)); knob.style.transform = `translate(${dx * 0.6}px,${dy * 0.6}px)`;
     const a = Math.abs(dx) / R; touch.x = a < 0.12 ? 0 : Math.sign(dx) * Math.min(1, 0.35 + a * 1.6);
+    const v = Math.abs(dy) / R; touch.y = v < 0.2 ? 0 : Math.sign(dy) * Math.min(1, 0.3 + v * 1.4);
   };
-  const end = (e) => { if (e.pointerId !== id) return; id = null; touch.x = 0; knob.style.transform = base.style.transform = ''; };
+  const end = (e) => { if (e.pointerId !== id) return; id = null; touch.x = touch.y = 0; knob.style.transform = base.style.transform = ''; };
   zone.addEventListener('pointerdown', (e) => { id = e.pointerId; zone.setPointerCapture?.(id); down(e); move(e); });
   zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
