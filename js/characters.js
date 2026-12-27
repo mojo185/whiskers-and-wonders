@@ -75,20 +75,22 @@ function ear(c, k, a, x, y, rot, far) {
   c.restore();
 }
 
+// stap van één pootje: opgetild naar voren, op de grond naar achteren
+export const footAt = (q, run) => [-Math.cos(q) * 14 * run, -Math.max(0, Math.sin(q)) * 9 * run];
 function paintAnimal(c, k, t, o) {
   const a = ANIMALS[k], { run, air, vy, face, crown, squash, happy } = o;
-  const ph = t * 13.5, up = air && vy < 0, breath = Math.sin(t * 2.3);
+  const ph = t * 19, up = air && vy < 0, breath = Math.sin(t * 2.3);
   const bob = air ? 0 : run > 0.05 ? Math.abs(Math.sin(ph)) * 3.2 * run : breath * 0.7;
   const st = air ? Math.max(-0.07, Math.min(0.13, -vy / 4600)) : -squash;
   c.scale(face * (1 - st * 0.7), 1 + st);
   c.rotate(air ? Math.max(-0.12, Math.min(0.16, vy / 4000)) : run * 0.09);
   const feet = [0, 1].map((i) => {
     if (air) return up ? [[-8, -2], [7, -8]][i] : [[-9, -5], [9, -3]][i];
-    const q = ph + i * Math.PI; return [(i ? 6 : -6) * (1 - run * 0.6) + Math.cos(q) * 11 * run, -Math.max(0, Math.sin(q)) * 9 * run];
+    const [sx, sy] = footAt(ph + i * Math.PI, run); return [(i ? 6 : -6) * (1 - run * 0.6) + sx, sy];
   });
   const leg = (i, col) => { const [fx, fy] = feet[i], hx = i ? 5 : -5; line(c, [hx, -12 - bob, hx + (fx - hx) * 0.2 + 3, -7 + fy * 0.7, fx, fy - 4], 8.5, col); E(c, fx + 2.6, fy - 3.4, 7.6, 4.3, a.lo); E(c, fx + 2.6, fy - 3.9, 7.1, 3.9, k === 'fox' ? a.sock : LG(c, 0, fy - 8, 0, fy, a.sock, a.lightLo)); };
   const arm = (i, col) => {
-    const sx = i ? 8 : -8, sy = -25 - bob, sw = Math.cos(ph + (i ? 0 : Math.PI)) * run;
+    const sx = i ? 8 : -8, sy = -25 - bob, sw = -Math.cos(ph + (i ? 0 : Math.PI)) * run;
     const hx = air ? sx + (up ? (i ? 9 : -7) : (i ? 11 : -11)) : happy ? sx + (i ? 9 : -9) : sx + sw * 10 + (i ? 2 : -1), hy = air ? sy + (up ? -5 : -8) : happy ? sy - 10 + Math.sin(t * 9 + i) * 2 : sy + 11 - Math.abs(sw) * 4;
     line(c, [sx, sy, (sx + hx) / 2 + (i ? 3 : -3), (sy + hy) / 2 + 2, hx, hy], 6.4, col); E(c, hx, hy, 4.1, 3.8, a.sock);
   };

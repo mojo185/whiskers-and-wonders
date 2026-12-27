@@ -106,6 +106,13 @@ await p.waitForTimeout(4800); await shot('6-hersteld');
 await p.waitForTimeout(900); check(await p.locator('#menu').isVisible(), 'eindscherm verschijnt');
 await shot('7-einde');
 
+const stepOk = await p.evaluate(async () => {
+  const { footAt } = await import('./js/characters.js');
+  for (let q = 0.1; q < 6.2; q += 0.1) { const [x0, y] = footAt(q, 1), [x1] = footAt(q + 0.01, 1); if (y < -0.5 && x1 <= x0) return false; if (y === 0 && q > 3.2 && x1 >= x0) return false; }
+  return true;
+});
+check(stepOk, 'pootjes: opgetild naar voren, op de grond naar achteren');
+
 // ---- controller (nagebootst) ----
 const g = await (async () => {
   const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
