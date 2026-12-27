@@ -68,6 +68,9 @@ export const VOICES = {
   shade: { f: 494, speed: 0.095, size: 1.34, vib: 10, tune: [0, 5, 7, 4, 9, 7, 5, 4], warm: 2600 },   // giebelig
   mouse: { f: 415, speed: 0.11,  size: 1.24, vib: 6,  tune: [0, 2, 5, 4, 7, 5, 4, 2], warm: 2200 },   // lief piepstemmetje
   cloud: { f: 196, speed: 0.17,  size: 0.9,  vib: 7,  tune: [0, 3, 2, 5, 3, 2, 0, 2], warm: 1200 },   // brommerig maar zacht
+  lapje: { f: 233, speed: 0.14, size: 1.02, vib: 5, tune: [0, 4, 2, 5, 4, 7, 4, 2], warm: 1600 },   // knuffelige beer
+  popjes: { f: 392, speed: 0.105, size: 1.22, vib: 4, tune: [0, 4, 7, 4, 5, 9, 7, 4], warm: 2300 },   // drie stemmetjes
+  blik: { f: 175, speed: 0.12, size: 0.95, vib: 1, tune: [0, 0, 7, 0, 5, 5, 7, 0], warm: 1800 },   // tiktak
 };
 export function syllables(text) { return text.toLowerCase().split(/\s+/).filter(Boolean).flatMap((w) => { const v = (w.match(/[aeiouy]+/g) || ['e']).map((x) => (x[0] === 'y' ? 'i' : x[0])); return [...v.map((x, i) => ({ v: x, first: i === 0 })), { rest: /[.!?,]/.test(w) ? 2.2 : 0.35 }]; }); }
 export function babble(ac, out, text, id, t0, vol = 1) {

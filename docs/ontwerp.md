@@ -27,6 +27,16 @@
 - Vaste rekenstap van 1/120 s met tussenstand; menu's op 30 beelden per seconde.
 - Meet bij elke wijziging; *Snelheid tonen* bij Instellingen geeft beelden per seconde op het toestel.
 
+## Speelgoedvallei (tweede gebied)
+- Bereikbaar met de trein zodra het bos hersteld is (station rechts van de Hartboom, eindscherm of pauzemenu) en terug.
+- **Verloop:** blokken, opwindkever, wagentjes boven de knikkerzee, tandwielen op maat, zweefparasol en ventilatoren, spoor met wissels, Kapitein Blik, de Grote Speeldoos. Geheim: feestmuts op de hoge plank.
+- **Nieuwe vaardigheid zweven:** springknop vasthouden. Werkt daarna ook in het bos en maakt sprongen makkelijker.
+- Fout tandwiel of verkeerd spoor kost niets; na een paar pogingen licht de juiste plek op.
+- **Kapitein Blik:** roze cirkels tonen waar hij rent; op de planken sta je veilig. Drie keer kietelen terwijl hij duizelig is.
+
+## Gebieden toevoegen
+`js/kern.js` bevat alles wat elk gebied deelt (beweging, zweven, deeltjes, camera). Een gebied bestaat uit: spelregels en leveldata (`vallei.js`), beelden (`art-vallei.js`, pas geladen bij het reizen) en opbouw (`render-vallei.js`). Bij het reizen worden de beelden van het vorige gebied uit het geheugen verwijderd.
+
 ## Muziek en geluid
 - `tools/muziek.py` componeert en rendert alles (noten en instrumenten staan in dat bestand); daarna staan de bestanden in `audio/` en de tijden in `js/audiodata.js`.
 - Vier thema's: bos (rustig), dorp (huppelend), Mopperwolk (sluipend), hersteld bos (zelfde melodie als het bos, vrolijk). Overvloeien per plek, zachter tijdens gesprekken en menu's.
@@ -37,7 +47,9 @@
 | Bestand | Taak |
 |---|---|
 | js/level.js | inhoud van het gebied en alle teksten (data) |
-| js/world.js | beweging, interacties, puzzel, voortgang |
+| js/kern.js | gedeelde beweging, camera, deeltjes |
+| js/world.js | het Fluisterbos: interacties, puzzels, voortgang |
+| js/vallei.js, art-vallei.js, render-vallei.js | de Speelgoedvallei |
 | js/render.js | beeldopbouw in lagen, camera, wat waar staat |
 | js/gl.js | WebGL2: sprites, spiegelend water, gloed, zonnestralen, kleurgolf |
 | js/art.js | schildert alle decorstukken bij het opstarten |

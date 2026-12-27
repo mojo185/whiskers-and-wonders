@@ -1,90 +1,30 @@
-// Spelregels: beweging, interacties, puzzel en voortgang.
+// Het Fluisterbos: interacties, puzzels en voortgang van het eerste gebied.
 import { LEVEL, TALK } from './level.js';
-import { input, consume } from './input.js';
 import { sfx } from './audio.js';
-
-const SPEED = 275, GRAVITY = 1600, JUMP = 705, JUMP2 = 630, COYOTE = 0.18, BUFFER = 0.18, HALF = 14, EDGE = 22, STEP = 20, HEIGHT = 50;
+import { createCore, HALF } from './kern.js';
 
 export function createWorld(save, hooks) {
-  const state = {
-    s: save, t: 0, cam: 0, camY: 0, bloom: save.restored ? 1 : 0, bridgeGrow: save.bridge ? 1 : 0, cover: 1,
-    seq: [], bounce: [0, 0, 0], hint: null, mistakes: 0, puzzleTime: 0, fx: [], target: null, glyph: '', zoom: 1, lift: 0, cheer: 0, step: 0,
-    player: { x: LEVEL.checkpoints[save.checkpoint] ?? LEVEL.start.x, y: 430, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, squash: 0, air2: false, wing: 0, stun: 0, safe: 0, off: 0 },
-    tip: null, wallTime: 0, bumps: 0,
+  const core = createCore({ save, hooks, level: LEVEL, prog: save, ground: () => solids() });
+  const { state, p, persist, burst, near, bump, bounce } = core;
+  Object.assign(state, {
+    bloom: save.restored ? 1 : 0, bridgeGrow: save.bridge ? 1 : 0, cover: 1, seq: [], bounce: [0, 0, 0], hint: null, mistakes: 0, puzzleTime: 0, wallTime: 0, bumps: 0,
     shade: { x: LEVEL.shade.x, y: 430, dir: -1, mode: 'hop', time: 0, tickles: 0, laugh: 0, friend: save.shadeFriend },
-  };
+  });
   Object.assign(state, {
     mirrors: save.mirrors ? [...LEVEL.light.goal] : [...LEVEL.light.start], angles: null, beam: [], gate: save.mirrors ? 0 : 1, lightTime: 0, lightHint: -1,
-    acorn: { x: save.mill ? LEVEL.mill.bowl : LEVEL.mill.acorn, spin: 0, v: 0 }, mill: save.mill ? 1 : 0, wheel: 0, elevator: { ...LEVEL.mill.lift, y: LEVEL.mill.lift.low, kind: 'lift', t: 0 },
+    acorn: { x: save.mill ? LEVEL.mill.bowl : LEVEL.mill.acorn, spin: 0, v: 0 }, mill: save.mill ? 1 : 0, wheel: 0, elevator: { ...LEVEL.mill.lift, y: LEVEL.mill.lift.low, kind: 'lift', moves: true, t: 0 },
     cave: 0, trailT: 0, cloud: { x: LEVEL.tree.x - (save.cloud ? 330 : 0), y: LEVEL.cloud.up, mode: save.cloud ? 'happy' : 'sleep', time: 0, hits: 0, bumps: 0, left: 0, aim: [], drops: [], laugh: 0 },
   });
   state.angles = state.mirrors.map((m) => (m ? 1 : -1));
 
-  const p = state.player; p.on = null;
-  const persist = () => hooks.save();
-
-  function burst(x, y, color, n = 10) {
-    for (let i = 0; i < n; i++) state.fx.push({ x, y, vx: (Math.random() - 0.5) * 180, vy: -Math.random() * 180, r: 3 + Math.random() * 3, life: 0.6 + Math.random() * 0.6, color });
-  }
-  function dust(n, spread = 40) {
-    for (let i = 0; i < n; i++) state.fx.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y - 3, vx: (Math.random() - 0.5) * spread * 2, vy: -Math.random() * 34, r: 6 + Math.random() * 7, life: 0.45, color: '#ffeccc', soft: true });
-  }
-  let landKey = '', land = [], steps = [];
+  let landKey = '';
   function solids() {
     const k = `${save.bridge && state.bridgeGrow >= 1}${save.mirrors}`;
     if (k !== landKey) {
-      landKey = k; land = [...LEVEL.solids]; if (save.bridge && state.bridgeGrow >= 1) land.push({ ...LEVEL.bridge, h: 14 });
+      landKey = k; const land = [...LEVEL.solids]; if (save.bridge && state.bridgeGrow >= 1) land.push({ ...LEVEL.bridge, h: 14 });
       if (!save.mirrors) land.push({ x: LEVEL.light.gate - 14, y: -600, w: 28, h: 1030 });
-      steps = [...land, ...LEVEL.ledges, state.elevator];
+      core.setGround(land, [...LEVEL.ledges, state.elevator]);
     }
-    return land;
-  }
-
-  function move(dt) {
-    p.stun = Math.max(0, p.stun - dt); p.safe = Math.max(0, p.safe - dt); p.wing = Math.max(0, p.wing - dt);
-    const want = p.stun > 0 ? p.vx : input.x * SPEED;
-    // snel op gang, nog sneller stoppen en omkeren
-    const turn = want === 0 || want * p.vx < 0, accel = p.ground ? (turn ? 5200 : 3800) : (turn ? 3400 : 2800);
-    p.vx += Math.max(-accel * dt, Math.min(accel * dt, want - p.vx));
-    if (input.x) p.face = Math.sign(input.x);
-    p.coyote = p.ground ? COYOTE : p.coyote - dt;
-    p.buffer = consume('jump') ? BUFFER : p.buffer - dt;
-    if (p.buffer > 0 && p.coyote > 0) { p.vy = -JUMP; p.buffer = 0; p.coyote = 0; p.ground = false; dust(4); sfx('jump'); }
-    // vlindersprong: nog een keer springen in de lucht (vlak boven de grond wacht hij op de landing)
-    else if (save.wings && p.buffer > 0 && !p.air2 && !p.ground && !(p.vy > 0 && steps.some((s) => p.x + HALF > s.x && p.x - HALF < s.x + s.w && s.y >= p.y && s.y - p.y < 24))) {
-      p.vy = -JUMP2; p.buffer = 0; p.air2 = true; p.wing = 0.5; sfx('flutter'); burst(p.x, p.y - 8, '#ffd0ec', 9);
-    }
-    // kort tikken geeft een iets lagere sprong, nooit een mini-sprongetje
-    const g = p.vy < 0 && !input.jumpHeld ? GRAVITY * 1.22 : GRAVITY;
-    p.vy = Math.min(900, p.vy + g * dt);
-    const all = solids();
-    p.x = Math.max(20, Math.min(LEVEL.width - 20, p.x + p.vx * dt));
-    for (const s of all) if (p.x + HALF > s.x && p.x - HALF < s.x + s.w && p.y > s.y + STEP && p.y - HEIGHT < s.y + s.h) {
-      p.x = p.x < s.x + s.w / 2 ? s.x - HALF : s.x + s.w + HALF; p.vx = 0;
-    }
-    if (p.on === state.elevator) p.y = state.elevator.y; // meebewegen met de lift
-    const before = p.y, wasAir = !p.ground, fall = p.vy;
-    p.y += p.vy * dt; p.ground = false;
-    // ruime landing: een teen op de rand of net te laag telt ook
-    if (p.vy >= 0) {
-      let hit = null;
-      for (const s of steps) if (p.x + EDGE > s.x && p.x - EDGE < s.x + s.w && before <= s.y + STEP && p.y >= s.y && (!hit || s.y < hit.y)) hit = s;
-      if (hit) { if (p.y - hit.y > 3 && before > hit.y) p.off = Math.min(STEP, before - hit.y); p.y = hit.y; p.vy = 0; p.ground = true; p.on = hit; if (land.includes(hit) && hit.h > 100) state.safeX = Math.max(hit.x + 40, Math.min(hit.x + hit.w - 40, p.x)); }
-    }
-    else for (const s of all) if (p.x + HALF > s.x && p.x - HALF < s.x + s.w && before - HEIGHT >= s.y + s.h - 8 && p.y - HEIGHT < s.y + s.h) { p.y = s.y + s.h + HEIGHT; p.vy = 0; } // hoofd tegen het plafond
-    if (!p.ground) p.on = null;
-    p.off = Math.max(0, p.off - dt * 160);
-    if (p.ground) p.air2 = false;
-    if (p.ground && wasAir && fall > 250) { p.squash = 0.18; dust(7, 60); sfx('land'); }
-    p.squash = Math.max(0, p.squash - dt);
-    if (p.y > 540) { // in het water: meteen terug op de oever waar je sprong, niets kwijt
-      sfx('splash'); burst(p.x, 465, '#bfe8ff', 16);
-      p.x = state.safeX ?? LEVEL.checkpoints[save.checkpoint]; p.y = 430; p.off = 0; p.vx = p.vy = 0; p.ground = true;
-    }
-    // controlepunten alleen op vaste grond
-    if (p.ground && p.y === 430) LEVEL.checkpoints.forEach((cx, i) => {
-      if (i !== save.checkpoint && Math.abs(p.x - cx) < 40) { save.checkpoint = i; persist(); }
-    });
   }
 
   // schaduwbolletje: huppelen -> aankondigen -> rollen -> duizelig (dan kun je kietelen)
@@ -107,9 +47,9 @@ export function createWorld(save, hooks) {
     else if (b.mode === 'roll') { stepTo(state.bumps >= 4 ? 150 : 235); if (b.time > 1.05) go('dizzy'); }
     else if (b.time > 3) go('hop');
     const dx = p.x - b.x; if (Math.abs(dx) > 40 || p.y < b.y - 48) return;
-    if (p.vy > 0 && p.y < b.y - 14) { p.vy = -520; p.ground = false; p.air2 = false; p.safe = 0.6; sfx('boing'); tickle(); }
+    if (p.vy > 0 && p.y < b.y - 14) { bounce(); tickle(); }
     else if (b.mode !== 'dizzy' && p.safe <= 0) { // even opzij gestuiterd, je raakt niets kwijt
-      const side = Math.sign(dx) || 1; p.vx = side * 300; p.vy = -300; p.ground = false; p.stun = 0.28; p.safe = 1.2; state.bumps++; sfx('boing'); burst(p.x, p.y - 30, '#c9a4ff', 8);
+      bump(b.x); state.bumps++; burst(p.x, p.y - 30, '#c9a4ff', 8);
       if (b.mode === 'roll') go('dizzy');
     }
   }
@@ -168,11 +108,11 @@ export function createWorld(save, hooks) {
     } else if (c.mode === 'drop') { if (!c.drops.length && c.time > 0.5) { c.aim = null; go2(--c.left > 0 ? 'aim' : 'tired'); } }
     else if (c.mode === 'tired') {
       to(c.x, 330, 2.4); if (c.time > 7) go2('rise');
-      if (c.time > 0.7 && p.vy > 60 && Math.abs(p.x - c.x) < 78 && p.y > c.y - 48 && p.y < c.y + 30) { p.vy = -560; p.ground = false; p.air2 = false; sfx('boing'); hitCloud(); }
+      if (c.time > 0.7 && p.vy > 60 && Math.abs(p.x - c.x) < 78 && p.y > c.y - 48 && p.y < c.y + 30) { bounce(560); hitCloud(); }
     }
     for (const d of c.drops) {
       d.vy = Math.min(330, d.vy + 420 * dt); d.y += d.vy * dt;
-      if (p.safe <= 0 && Math.abs(d.x - p.x) < 34 && d.y > p.y - 62 && d.y < p.y + 6) { const side = Math.sign(p.x - d.x) || 1; p.vx = side * 230; p.vy = -240; p.ground = false; p.stun = 0.22; p.safe = 1.3; c.bumps++; sfx('boing'); burst(d.x, d.y, '#aab4d8', 14); d.y = 999; }
+      if (p.safe <= 0 && Math.abs(d.x - p.x) < 34 && d.y > p.y - 62 && d.y < p.y + 6) { bump(d.x, 230, -240); c.bumps++; burst(d.x, d.y, '#aab4d8', 14); d.y = 999; }
       if (d.y > 424 && d.y < 900) { burst(d.x, 422, '#c8d0f0', 9); d.y = 999; }
     }
     c.drops = c.drops.filter((d) => d.y < 900);
@@ -211,23 +151,21 @@ export function createWorld(save, hooks) {
     save.restored = true; save.seed = false; persist(); sfx('win'); state.cheer = 5;
     burst(LEVEL.tree.x, 300, '#fff2a8', 60); hooks.restored();
   }
-  function findTarget() {
-    const list = [
+  const TRAIN = { x: LEVEL.train, y: 430, glyph: '🚂', far: 90, go: () => hooks.travel('vallei') };
+  function targets() {
+    return [
       ...LEVEL.npcs.map((n) => ({ x: n.x, y: n.y, glyph: '💬', go: () => talk(n.id) })),
       ...LEVEL.mushrooms.map((m, i) => ({ x: m.x, y: m.y, glyph: '♪', go: () => pushMushroom(i) })),
       ...(state.shade.friend ? [{ x: state.shade.x, y: 430, glyph: '💬', go: () => talk('shade') }] : state.shade.mode === 'dizzy' ? [{ x: state.shade.x, y: 430, far: 70, glyph: '✋', go: tickle }] : []),
       ...(save.mirrors ? [] : LEVEL.light.mirrors.map((m, i) => ({ x: m.x, y: m.feet, glyph: '↻', go: () => turnMirror(i) }))),
       ...(state.cloud.mode === 'tired' && state.cloud.time > 0.6 ? [{ x: state.cloud.x, y: 430, far: 95, glyph: '✋', go: hitCloud }] : []),
       ...(save.restored || !save.cloud ? [] : [{ x: LEVEL.tree.x, y: 430, glyph: save.seed ? '🌱' : '?', go: useTree }]),
+      ...(save.restored ? [TRAIN] : []),
     ];
-    return list.filter((o) => Math.abs(o.x - p.x) < (o.far || 48) && Math.abs(o.y - p.y) < 40).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0] || null;
   }
 
   function collect() {
-    const near = (x, y) => Math.abs(x - p.x) < 50 && Math.abs(y - (p.y - 28)) < 50;
-    LEVEL.sparks.forEach(([x, y], i) => {
-      if (!save.sparks.includes(i) && near(x, y)) { save.sparks.push(i); sfx('spark'); burst(x, y, '#ffe27a'); persist(); }
-    });
+    core.collectSparks();
     if (!save.seed && !save.restored && near(LEVEL.seed.x, LEVEL.seed.y)) {
       save.seed = true; persist(); sfx('good'); state.cheer = 1.3; burst(LEVEL.seed.x, LEVEL.seed.y, '#d8ff8a', 24); hooks.toast('🌱 Het lichtzaadje! Breng het naar de Hartboom ➜');
     }
@@ -245,9 +183,7 @@ export function createWorld(save, hooks) {
   solids();
   state.update = (dt, viewW) => {
     state.t += dt;
-    move(dt); collect();
-    state.cheer = Math.max(0, state.cheer - dt); state.zoom += (1 - state.zoom) * Math.min(1, dt * 4); state.lift += (0 - state.lift) * Math.min(1, dt * 4);
-    if (p.ground && Math.abs(p.vx) > 180 && (state.step += dt) > 0.165) { state.step = 0; dust(1, 20); if ((state.foot = !state.foot)) sfx(`stap${Math.floor(Math.random() * 3)}`, 0, 0.5); }
+    core.move(dt); collect();
     if (Math.abs(p.x - LEVEL.shade.x) < 1100) updateShade(dt);
     if (p.x > 5000 && p.x < 6700) updateMill(dt); else if (save.mill) state.mill = 1;
     if (p.x > 6600) updateCloud(dt);
@@ -256,13 +192,10 @@ export function createWorld(save, hooks) {
     if (!save.mirrors && p.x > 4480 && p.x < 5030) state.lightTime += dt;
     state.lightHint = !save.mirrors && state.lightTime > 25 ? state.mirrors.findIndex((m, i) => m !== LEVEL.light.goal[i]) : -1;
     state.cave += ((p.x > 5905 && p.x < 6125 && p.y > 200 ? 1 : 0) - state.cave) * Math.min(1, dt * 5);
-    if (save.trailOn && Math.abs(p.vx) + Math.abs(p.vy) > 150 && (state.trailT += dt) > 0.07) { state.trailT = 0; state.fx.push({ x: p.x - p.face * 12, y: p.y - 12 - Math.random() * 34, vx: 0, vy: -6, r: 2 + Math.random() * 2, life: 0.8, color: ['#8fe0ff', '#ffe27a', '#ff9ac8'][Math.floor(Math.random() * 3)], soft: false, still: true }); }
     // blijft iemand voor de oefenmuur staan, dan toont een ballonnetje de dubbele sprong
     const atWall = save.wings && p.x > 3200 && p.x < 3360 && p.y > 300; state.wallTime = atWall ? state.wallTime + dt : 0;
     state.tip = state.wallTime > 4 ? { x: p.x, y: p.y, glyph: '⤒⤒' } : null;
-    state.target = findTarget();
-    state.glyph = state.target?.glyph || '';
-    if (consume('use')) state.target?.go();
+    core.aim(targets());
     // hint als het lang niet lukt
     if (!save.bridge && p.x > 2000 && p.x < 2500) state.puzzleTime += dt;
     state.hint = !save.bridge && (state.mistakes >= 3 || state.puzzleTime > 45) ? LEVEL.order[state.seq.length] : null;
@@ -271,17 +204,9 @@ export function createWorld(save, hooks) {
     if (save.restored) state.bloom = Math.min(1, state.bloom + dt * 0.22);
     const inSecret = p.x > 680 && p.x < 920 && p.y < 200;
     state.cover += ((inSecret ? 0 : 1) - state.cover) * Math.min(1, dt * 5);
-    for (const f of state.fx) { f.x += f.vx * dt; f.y += f.vy * dt; if (!f.still) f.vy += (f.soft ? -10 : 240) * dt; f.life -= dt; }
-    for (let i = state.fx.length - 1; i >= 0; i--) if (state.fx[i].life <= 0) { state.fx[i] = state.fx[state.fx.length - 1]; state.fx.pop(); }
-    state.follow(viewW, Math.min(1, dt * 6));
+    core.common(dt, viewW);
   };
-  // tijdens een gesprek: netjes naast elkaar staan en de camera komt dichterbij
-  state.idle = (dt, viewW, lift = 0) => {
-    state.t += dt; state.target = state.tip = null; state.lift += (lift - state.lift) * Math.min(1, dt * 4); state.zoom += (1.32 - state.zoom) * Math.min(1, dt * 3);
-    const n = [...LEVEL.npcs, ...(state.shade.friend ? [state.shade] : [])].find((o) => Math.abs(o.x - p.x) < 75);
-    if (n && p.ground) { const side = p.x <= n.x ? -1 : 1, d = n.x + side * 66 - p.x; p.vx = Math.abs(d) > 3 ? Math.sign(d) * 110 : 0; p.x += Math.abs(d) > 3 ? p.vx * dt : 0; p.face = p.vx ? Math.sign(p.vx) : -side; } else p.vx = 0;
-    state.follow(viewW, Math.min(1, dt * 4));
-  };
+  state.partners = () => (state.shade.friend ? [...LEVEL.npcs, state.shade] : LEVEL.npcs);
   // welke muziek en natuur horen bij deze plek?
   const waters = [[1400, 1760], [2500, 2900], [3560, 3890]];
   state.sound = () => {
@@ -289,10 +214,6 @@ export function createWorld(save, hooks) {
     let d = 9999; for (const [a, b] of waters) d = Math.min(d, p.x < a ? a - p.x : p.x > b ? p.x - b : 0); d = Math.min(d, Math.abs(p.x - LEVEL.mill.gutter[0]) * 0.8);
     return { theme: boss ? 'wolk' : village ? 'dorp' : save.restored ? 'blij' : 'bos', wind: save.restored ? 0.5 : 0.9, vogels: boss ? 0.15 : save.restored ? 1 : 0.5, water: Math.round(Math.max(0, 1 - d / 520) ** 1.6 * 20) / 20 };
   };
-  state.follow = (viewW, k = 1) => {
-    const tx = Math.max(0, Math.min(LEVEL.width - viewW, p.x + p.face * 60 - viewW / 2));
-    const ty = Math.min(0, p.y - 260);
-    state.cam += (tx - state.cam) * k; state.camY += (ty - state.camY) * k;
-  };
+  state.bag = () => save.seed && '🌱';
   return state;
 }

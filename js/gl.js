@@ -33,13 +33,14 @@ void main(){ vec2 s=gl_FragCoord.xy/res; if(s.x<span.x||s.x>span.y||s.y>line) di
 const COPY_FS = `#version 300 es
 precision mediump float; uniform sampler2D tex; in vec2 uv; out vec4 o; void main(){ o=texture(tex,uv); }`;
 const FINAL_FS = `#version 300 es
-precision highp float; uniform sampler2D tex, glow, rays; uniform vec2 res, hero, wave; uniform vec2 px; uniform float sharp, heroR, waveR, full, t, fxOn, asp; in vec2 uv; out vec4 o;
+precision highp float; uniform sampler2D tex, glow, rays; uniform vec2 res, hero, wave; uniform vec2 px; uniform float rich, sharp, heroR, waveR, full, t, fxOn, asp; in vec2 uv; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){ vec4 s=texture(tex,uv); vec3 c=s.rgb;
  if(sharp>.001){ // contrast-adaptieve verscherping (CAS) na opschalen
   vec3 n=texture(tex,uv+vec2(0.,px.y)).rgb,e=texture(tex,uv+vec2(px.x,0.)).rgb,d=texture(tex,uv-vec2(0.,px.y)).rgb,b=texture(tex,uv-vec2(px.x,0.)).rgb;
   vec3 mn=min(c,min(min(n,e),min(d,b))),mx=max(c,max(max(n,e),max(d,b))); vec3 am=sqrt(clamp(min(mn,1.-mx)/max(mx,vec3(.004)),0.,1.)); vec3 k=-am*sharp;
   c=clamp((c+(n+e+d+b)*k)/(1.+4.*k),0.,1.); } vec2 a=vec2(asp,1.);
+ if(rich>0.){ float y=dot(c,vec3(.3,.59,.11)), a1=rich*(1.-s.a*.8); c=mix(c,max(vec3(0.),mix(vec3(y),c,1.32))*pow(max(y,.02),.42),a1); } // diepere tinten per gebied
  vec3 g=texture(glow,uv).rgb, r=texture(rays,uv).rgb; vec3 lw1=clamp((g*.42+r*vec3(1.,.84,.55)*.26)*fxOn*.38,0.,1.);
  if(full>.5) c+=lw1*(1.-c*.92); else { // hersteld bos slaat al het schemerwerk over
  vec2 dw=(uv-wave)*a, dh=(uv-hero)*a; float an=atan(dw.y,dw.x);
@@ -165,10 +166,10 @@ export function createGL(canvas) {
     }
     pass(P.final, null, T.scene.t, (p) => {
       bind(1, T.c.t); gl.uniform1i(p.u('glow'), 1); bind(2, T.r.t); gl.uniform1i(p.u('rays'), 2); gl.activeTexture(gl.TEXTURE0);
-      gl.uniform2f(p.u('px'), 1 / W, 1 / H); gl.uniform1f(p.u('sharp'), Math.min(0.17, Math.max(0, canvas.width / W - 1) * 0.3)); gl.uniform2f(p.u('res'), canvas.width, canvas.height); gl.uniform2fv(p.u('hero'), o.hero); gl.uniform2fv(p.u('wave'), o.wave);
+      gl.uniform2f(p.u('px'), 1 / W, 1 / H); gl.uniform1f(p.u('rich'), o.rich || 0); gl.uniform1f(p.u('sharp'), Math.min(0.17, Math.max(0, canvas.width / W - 1) * 0.3)); gl.uniform2f(p.u('res'), canvas.width, canvas.height); gl.uniform2fv(p.u('hero'), o.hero); gl.uniform2fv(p.u('wave'), o.wave);
       gl.uniform1f(p.u('heroR'), o.heroR); gl.uniform1f(p.u('waveR'), o.waveR); gl.uniform1f(p.u('full'), o.full);
       gl.uniform1f(p.u('t'), o.t % 1000); gl.uniform1f(p.u('fxOn'), o.fx ? 1 : 0); gl.uniform1f(p.u('asp'), W / H);
     });
   }
-  return { gl, texture, update, resize, begin, setView, setKeep, quad, farDone, water, finish, stats: () => ({ w: W, h: H, sprites: count, batches: ops.length }) };
+  return { gl, texture, update, resize, drop: (t) => gl.deleteTexture(t), begin, setView, setKeep, quad, farDone, water, finish, stats: () => ({ w: W, h: H, sprites: count, batches: ops.length }) };
 }

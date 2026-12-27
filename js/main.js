@@ -2,10 +2,10 @@ import * as store from './save.js';
 import { input, pollInput, consume, clearPressed, onDevice, setupTouch } from './input.js';
 import { initAudio, unlockAudio, applyVolume, pauseAudio, setTheme, setNature, duck, speak, hush, sfx } from './audio.js';
 import { createWorld } from './world.js';
-import { render, initRender, setSize, stats, VIEW_H } from './render.js';
+import { createValley } from './vallei.js';
+import { render, initRender, switchArea, artArea, setSize, stats, VIEW_H } from './render.js';
 import { showMenu, closeMenu, menuOpen, updateMenu, animalCard } from './ui.js';
 import { ANIMALS, drawNpc } from './characters.js';
-import { LEVEL } from './level.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -14,8 +14,11 @@ let dialogLift = 0, world = null, slot = 0, viewW = 960, scale = 1, dialog = nul
 initAudio(settings);
 
 // een wereld op de achtergrond van het hoofdmenu
-const demo = createWorld({ ...store.newSave('fox'), restored: true, bridge: true, cloud: true, mirrors: true, mill: true }, { save() {}, talk() {}, toast() {}, restored() {} });
-demo.cloud.x = -900; // wolk niet achter de titel
+const QUIET = { save() {}, talk() {}, toast() {}, restored() {}, travel() {} };
+const full = () => { const d = store.newSave('fox'); return { ...d, restored: true, bridge: true, cloud: true, mirrors: true, mill: true, wings: true, glide: true, vallei: { ...d.vallei, restored: true, gate: true, gears: [1, 1, 1], tracks: true, blik: true } }; };
+const build = (data, hooks) => (data.area === 'vallei' ? createValley(data, hooks) : createWorld(data, hooks));
+const demos = {};
+const demoWorld = () => (demos[artArea()] ||= (() => { const d = build({ ...full(), area: artArea() }, QUIET); if (d.cloud) d.cloud.x = -900; return d; })()); // wolk niet achter de titel
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -38,14 +41,14 @@ function persist(show = false) {
 let hudKey = '', fpsAt = 0;
 function refreshHud() {
   if (settings.fps && performance.now() - fpsAt > 500) { fpsAt = performance.now(); const i = stats(); $('fps').textContent = `${i.fps} b/s · ${i.w}×${i.h}`; }
-  const key = `${!!world}${menuOpen()}${!!dialog}${input.device}${settings.size}${settings.alpha}${settings.fps}${world?.s.sparks.length}${world?.s.seed}`;
+  const key = `${!!world}${menuOpen()}${!!dialog}${input.device}${settings.size}${settings.alpha}${settings.fps}${world?.prog.sparks.length}${world?.bag()}`;
   if (key === hudKey) return; hudKey = key; $('fps').hidden = !settings.fps;
   const playing = !!world && !menuOpen() && !dialog;
   $('hud').hidden = !playing;
   $('touch').hidden = !(playing && input.device === 'touch');
   $('touch').style.setProperty('--s', settings.size);
   $('touch').style.setProperty('--a', settings.alpha);
-  if (world) { $('sparks').textContent = `${world.s.sparks.length}/${LEVEL.sparks.length}`; $('bag').hidden = !world.s.seed; }
+  if (world) { $('sparks').textContent = `${world.prog.sparks.length}/${world.level.sparks.length}`; const b = world.bag(); $('bag').hidden = !b; if (b) $('bag').textContent = b; }
 }
 
 // ---------- gesprekken ----------
@@ -61,7 +64,7 @@ function talk(id, name, lines) {
   dialog = { id, lines, i: 0 };
   $('who').textContent = name; $('dialog').hidden = false;
   const p = $('portrait').getContext('2d'); p.clearRect(0, 0, 120, 120);
-  p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'hog' ? 50 : 45, id === 'owl' ? 104 : 72, 1); p.restore();
+  p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'hog' ? 50 : 45, id === 'owl' ? 104 : id === 'lapje' || id === 'blik' ? 82 : 72, 1); p.restore();
   world.player.vx = 0; showLine();
 }
 // de tik of knop die het gesprek opende mag niet meteen doorklikken
@@ -80,22 +83,37 @@ $('dialog').addEventListener('click', (e) => {
 });
 
 // ---------- spel starten en menu's ----------
-function start(i, data) {
+let busy = false;
+async function ensureArt(area) {
+  if (artArea() === area) return;
+  busy = true; const l = $('loading'); l.hidden = false; l.classList.remove('done'); $('bar').style.width = '0'; $('loadText').textContent = area === 'vallei' ? '🚂 Tsjoeke tsjoeke, naar de Speelgoedvallei...' : '🚂 Terug naar het Fluisterbos...';
+  await new Promise((r) => setTimeout(r, 60)); await switchArea(area, (u) => { $('bar').style.width = `${u * 100}%`; });
+  l.classList.add('done'); setTimeout(() => { if (!busy) l.hidden = true; }, 850); busy = false;
+}
+// met de trein naar een ander gebied
+async function travel(area) {
+  if (busy || !world) return; sfx('toet'); world.s.area = area; persist(); const data = world.s, i = slot; world = null; closeMenu();
+  await ensureArt(area); start(i, data);
+}
+async function start(i, data, then) {
   slot = i; dialog = null; $('dialog').hidden = true; closeMenu();
-  world = createWorld(data, {
-    save: () => persist(), talk, toast,
+  if (artArea() !== data.area) await ensureArt(data.area);
+  world = build(data, {
+    save: () => persist(), talk, toast, travel,
     restored: () => setTimeout(celebrate, 5200),
   });
+  then?.();
   world.follow(viewW);
   persist(); clearPressed();
 }
 function celebrate() {
-  if (!world?.s.restored) return;
+  if (!world?.bloom) return;
+  const bos = world.area === 'bos', s = world.s;
   showMenu({
-    title: '🌳 Het bos leeft weer!',
-    html: `<p>Je hebt de Hartboom wakker gemaakt.</p><p>✦ ${world.s.sparks.length} van ${LEVEL.sparks.length} lichtjes · 🎁 ${+world.s.crownFound + +world.s.trail} van 2 geheimen</p>`,
-    items: [{ label: '▶ Verder ontdekken', go: resume }, { label: '🏠 Hoofdmenu', go: mainMenu }],
-    back: resume,
+    title: bos ? '🌳 Het bos leeft weer!' : '🎠 De speeldoos speelt weer!',
+    html: `<p>${bos ? 'Je hebt de Hartboom wakker gemaakt.' : 'Al het speelgoed danst. Dat heb jij gedaan!'}</p><p>✦ ${world.prog.sparks.length} van ${world.level.sparks.length} lichtjes · 🎁 ${bos ? `${+s.crownFound + +s.trail} van 2 geheimen` : s.hat ? 'geheim gevonden' : 'er is nog een geheim...'}</p>`,
+    items: [...(bos ? [{ label: '🚂 Naar de Speelgoedvallei', go: () => travel('vallei') }] : []), { label: '▶ Verder ontdekken', go: resume }, { label: '🏠 Hoofdmenu', go: mainMenu }],
+    back: resume, focus: bos ? 1 : 0,
   });
 }
 const resume = () => { closeMenu(); clearPressed(); };
@@ -118,7 +136,7 @@ function play(i) { settings.last = i; store.saveSettings(settings); start(i, sto
 function slotMenu(mode) {
   const items = [0, 1, 2].map((i) => {
     const d = store.load(i);
-    const html = d ? `<canvas data-animal="${d.animal}" data-crown="${d.crownOn ? 1 : 0}" width="240" height="240"></canvas><span>${ANIMALS[d.animal].name} ${d.restored ? '🌳' : ''}<br>✦ ${d.sparks.length}</span>`
+    const html = d ? `<canvas data-animal="${d.animal}" data-crown="${d.crownOn ? 1 : 0}" width="240" height="240"></canvas><span>${ANIMALS[d.animal].name} ${d.restored ? '🌳' : ''}${d.vallei.restored ? '🎠' : ''}<br>✦ ${d.sparks.length + d.vallei.sparks.length}</span>`
       : `<span style="font-size:64px;line-height:120px">＋</span><span>Leeg</span>`;
     return { cls: 'card', html, go: () => {
       if (mode === 'load') return d ? play(i) : animalMenu(i);
@@ -132,8 +150,7 @@ function slotMenu(mode) {
 }
 function animalMenu(i) {
   const items = Object.keys(ANIMALS).map((k) => ({ cls: 'card', html: animalCard(k), go: () => {
-    store.erase(i); settings.last = i; store.saveSettings(settings); start(i, store.newSave(k));
-    talk('owl', 'Oma Uil', [['Word wakker, kleintje! Kom eens bij mij.', '➡️ 💬']]);
+    store.erase(i); settings.last = i; store.saveSettings(settings); start(i, store.newSave(k), () => talk('owl', 'Oma Uil', [['Word wakker, kleintje! Kom eens bij mij.', '➡️ 💬']]));
   } }));
   items.push({ label: '↩ Terug', go: () => slotMenu('new') });
   showMenu({ title: 'Wie wil je zijn?', items, row: true, back: () => slotMenu('new') });
@@ -148,6 +165,8 @@ function pauseMenu(focus = 0) {
   ];
   if (world.s.crownFound) items.push({ label: world.s.crownOn ? '🌸 Krans afzetten' : '🌸 Krans opzetten', go: () => { world.s.crownOn = !world.s.crownOn; persist(); pauseMenu(4); } });
   if (world.s.trail) items.push({ label: world.s.trailOn ? '✨ Sterrenspoor uit' : '✨ Sterrenspoor aan', go: () => { world.s.trailOn = !world.s.trailOn; persist(); pauseMenu(world.s.crownFound ? 5 : 4); } });
+  if (world.s.hat) items.push({ label: world.s.hatOn ? '🥳 Feestmuts afzetten' : '🥳 Feestmuts opzetten', go: () => { world.s.hatOn = !world.s.hatOn; persist(); pauseMenu(items.findIndex((x) => x.label.includes('🥳'))); } });
+  if (world.s.restored) items.push({ label: world.area === 'bos' ? '🚂 Naar de Speelgoedvallei' : '🚂 Naar het Fluisterbos', go: () => travel(world.area === 'bos' ? 'vallei' : 'bos') });
   items.push({ label: '🏠 Hoofdmenu', go: () => mainMenu() });
   showMenu({ title: 'Pauze', items, back: resume, focus });
 }
@@ -178,6 +197,7 @@ function controlsMenu(back) {
       <tr><td>Lopen</td><td>ronde stick</td><td>linkerstick / pijltjes</td><td>← → of A D</td></tr>
       <tr><td>Springen</td><td>⤒</td><td>A / ✕</td><td>spatie</td></tr>
       <tr><td>Vlindersprong</td><td>⤒ ⤒</td><td>A A</td><td>2× spatie</td></tr>
+      <tr><td>Zweven</td><td>⤒ vasthouden</td><td>A vasthouden</td><td>spatie vasthouden</td></tr>
       <tr><td>Doe iets</td><td>✋</td><td>X / □</td><td>E of Enter</td></tr>
       <tr><td>Pauze</td><td>❚❚</td><td>Start</td><td>Esc</td></tr></table>`,
     items: [{ label: '↩ Terug', go: back }], back,
@@ -230,27 +250,29 @@ function frame(now) {
   }
   if (used) clearPressed(); // een knopdruk geldt voor precies één rekenstap-ronde
   if ((soundT += dt) > 0.25) { // vier keer per seconde is genoeg
-    soundT = 0; const m = world?.sound(); setTheme(m ? m.theme : 'blij'); setNature(m ? { wind: m.wind, vogels: m.vogels, water: m.water } : { wind: 0.4, vogels: 0.7, water: 0 });
+    soundT = 0; const m = world?.sound(); setTheme(m ? m.theme : artArea() === 'vallei' ? 'feest' : 'blij'); setNature(m ? { wind: m.wind, vogels: m.vogels, water: m.water } : { wind: 0.4, vogels: 0.7, water: 0 });
     duck(!!dialog || (!!world && menuOpen()));
   }
   refreshHud();
   if (menuOpen() && (menuTick = (menuTick + dt * 30) % 1000) && Math.floor(menuTick) === Math.floor(menuTick - dt * 30)) { if (!world) demoT += dt; return; } // menu's: 30 beelden per seconde spaart batterij
   if (world) return drawWorld();
-  demoT += dt; demo.t = demoT; demo.cam = LEVEL.width - viewW - 150 + Math.sin(demoT * 0.12) * 140; demo.player.x = -400;
+  if (busy) return;
+  const demo = demoWorld(); demoT += dt; demo.t = demoT; demo.cam = demo.level.width - viewW - 150 + Math.sin(demoT * 0.12) * 140; demo.player.x = -400;
   render(demo, viewW, settings);
 }
 async function boot() {
   resize(); setupTouch();
   try { await initRender(canvas, (u) => { $('bar').style.width = `${u * 100}%`; }); }
   catch (e) { console.warn('[beeld]', e); $('loadText').textContent = 'Dit toestel kan de beelden niet tonen. Werk de browser bij of probeer een ander toestel.'; return; }
-  $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 900);
+  $('loading').classList.add('done'); setTimeout(() => { $('loading').hidden = true; }, 900);
   resize(); mainMenu(); requestAnimationFrame(frame); window.__ww.ready = true;
 }
 // hulpmiddelen voor de automatische tests; 'view' zet een stilstaand beeld klaar
 window.__ww = { ready: false, get world() { return world; }, get dialog() { return dialog; }, store,
+  travel, ensureArt,
   view(v, animal) {
     closeMenu(); dialog = null; $('dialog').hidden = true;
-    const w = createWorld({ ...store.newSave(animal), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored, wings: !!v.wings, shadeFriend: !!v.friend, ...v.save }, { save() {}, talk() {}, toast() {}, restored() {} });
+    const nv = store.newSave(animal), w = build({ ...nv, area: artArea(), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored, wings: !!v.wings, shadeFriend: !!v.friend, ...v.save, vallei: { ...nv.vallei, ...v.vallei } }, QUIET); if (v.also) Object.assign(w, v.also);
     Object.assign(w.player, { x: v.x, y: v.y || 430 }); w.bridgeGrow = v.bridgeGrow ?? w.bridgeGrow; w.t = 2; if (v.y) w.cover = 0; w.follow(viewW); if (v.set) { Object.assign(w.cloud, v.set); w.update = () => {}; } if (v.freeze) { w.cave = v.cave || 0; w.update = () => {}; } if (v.mode) { w.shade.mode = v.mode; w.update = () => {}; } if (v.wing) { w.player.ground = false; w.player.vy = -200; w.player.wing = 0.3; w.update = () => {}; } if (v.bloom) { w.bloom = v.bloom; if (v.bloom < 1) w.update = () => {}; }
     world = w;
   } };

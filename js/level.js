@@ -1,5 +1,6 @@
 // Alle inhoud van het eerste gebied staat hier als data: nieuwe levels = nieuw bestand.
 export const LEVEL = {
+  area: 'bos', train: 7800,
   width: 7900,
   start: { x: 160, y: 430 },
   solids: [
