@@ -1,11 +1,14 @@
 // Offline spelen. Online wordt eerst de nieuwste versie opgehaald, anders de bewaarde.
-const CACHE = 'ww-v8';
+const CACHE = 'ww-v9';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['main', 'input', 'save', 'audio', 'world', 'render', 'level', 'characters', 'ui', 'gl', 'art', 'symbols'].map((f) => `js/${f}.js`)];
+  ...['main', 'input', 'save', 'audio', 'world', 'render', 'level', 'characters', 'ui', 'gl', 'art', 'symbols', 'audiodata'].map((f) => `js/${f}.js`),
+  'audio/effecten.wav', ...['bos', 'blij', 'dorp', 'wolk', 'wind', 'vogels', 'water'].map((f) => `audio/${f}.mp3`)];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
+  // geluid verandert zelden: meteen uit de bewaarde bestanden, spaart data
+  if (e.request.url.includes('/audio/')) { e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request))); return; }
   e.respondWith(fetch(e.request).then((r) => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return r;

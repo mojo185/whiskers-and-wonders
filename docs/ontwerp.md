@@ -27,6 +27,12 @@
 - Vaste rekenstap van 1/120 s met tussenstand; menu's op 30 beelden per seconde.
 - Meet bij elke wijziging; *Snelheid tonen* bij Instellingen geeft beelden per seconde op het toestel.
 
+## Muziek en geluid
+- `tools/muziek.py` componeert en rendert alles (noten en instrumenten staan in dat bestand); daarna staan de bestanden in `audio/` en de tijden in `js/audiodata.js`.
+- Vier thema's: bos (rustig), dorp (huppelend), Mopperwolk (sluipend), hersteld bos (zelfde melodie als het bos, vrolijk). Overvloeien per plek, zachter tijdens gesprekken en menu's.
+- Natuur: wind, vogels (meer na het herstel) en water dat luider wordt als je dichtbij komt. Regelbaar met *Geluiden*.
+- Hoogstens een muziekthema blijft in het geheugen. Bij nieuwe geluiden: verhoog `CACHE` in sw.js.
+
 ## Structuur
 | Bestand | Taak |
 |---|---|
@@ -54,7 +60,6 @@
 - Testen door een kind, op echte toestellen en met echte Bluetooth-controllers.
 - MVP-inhoud is aanwezig; nog te bevestigen door een kind te laten spelen.
 - Controllerknoppen staan in gesprekken en bedieningsscherm, nog niet als icoon boven voorwerpen.
-- Muziek is eenvoudig; per gebied komt een eigen thema.
 - Taal staat nog niet in een apart vertaalbestand (menuteksten zitten in main.js).
 
 ## Risico's

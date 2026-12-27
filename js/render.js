@@ -1,6 +1,7 @@
 // Bouwt elk beeld op uit lagen: lucht, bergen, bossen, wereld, water, voorgrond en licht.
 import { LEVEL } from './level.js';
 import { drawAnimal, drawNpc, FIG } from './characters.js';
+import { sfx } from './audio.js';
 import { createGL } from './gl.js';
 import { loadArt, glyphSprite } from './art.js';
 
@@ -59,7 +60,7 @@ function birds(p, t) {
   for (const b of FLOCK) {
     if (b.x < vx0 - 500 || b.x > vx1 + 500) { b.up = -99; continue; }
     if (b.up > t) b.up = -99;
-    const u = t - b.up; if (u > 9 && Math.abs(p.x - b.x) < 95 && p.y > 330 && Math.abs(p.vx) > 30) { b.up = t; b.d = p.x < b.x ? 1 : -1; continue; }
+    const u = t - b.up; if (u > 9 && Math.abs(p.x - b.x) < 95 && p.y > 330 && Math.abs(p.vx) > 30) { b.up = t; b.d = p.x < b.x ? 1 : -1; sfx('vlieg', 0, 0.8); continue; }
     if (u < 2.6) { const e = u * u * 60 + u * 60; put(A[`bird${b.k}${Math.floor(t * 11 + b.x) % 2 + 1}`], b.x + b.d * u * 170, 428 - e, { flip: b.d }); continue; }
     if (u < 7.4) continue;
     if (u < 9) { const v = (9 - u) / 1.6; put(A[`bird${b.k}${Math.floor(t * 9 + b.x) % 2 + 1}`], b.x - b.d * v * 260, 428 - v * v * 260, { flip: b.d }); continue; }

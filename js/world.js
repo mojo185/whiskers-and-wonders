@@ -1,7 +1,7 @@
 // Spelregels: beweging, interacties, puzzel en voortgang.
 import { LEVEL, TALK } from './level.js';
 import { input, consume } from './input.js';
-import { sfx, setHappy } from './audio.js';
+import { sfx } from './audio.js';
 
 const SPEED = 275, GRAVITY = 1600, JUMP = 705, JUMP2 = 630, COYOTE = 0.18, BUFFER = 0.18, HALF = 14, EDGE = 22, STEP = 20, HEIGHT = 50;
 
@@ -19,7 +19,7 @@ export function createWorld(save, hooks) {
     cave: 0, trailT: 0, cloud: { x: LEVEL.tree.x - (save.cloud ? 330 : 0), y: LEVEL.cloud.up, mode: save.cloud ? 'happy' : 'sleep', time: 0, hits: 0, bumps: 0, left: 0, aim: [], drops: [], laugh: 0 },
   });
   state.angles = state.mirrors.map((m) => (m ? 1 : -1));
-  setHappy(save.restored);
+
   const p = state.player; p.on = null;
   const persist = () => hooks.save();
 
@@ -208,7 +208,7 @@ export function createWorld(save, hooks) {
   function useTree() {
     if (save.restored || !save.cloud) return;
     if (!save.seed) return hooks.talk('owl', 'Oma Uil', TALK.treeSleep);
-    save.restored = true; save.seed = false; persist(); setHappy(true); sfx('win'); state.cheer = 5;
+    save.restored = true; save.seed = false; persist(); sfx('win'); state.cheer = 5;
     burst(LEVEL.tree.x, 300, '#fff2a8', 60); hooks.restored();
   }
   function findTarget() {
@@ -247,7 +247,7 @@ export function createWorld(save, hooks) {
     state.t += dt;
     move(dt); collect();
     state.cheer = Math.max(0, state.cheer - dt); state.zoom += (1 - state.zoom) * Math.min(1, dt * 4); state.lift += (0 - state.lift) * Math.min(1, dt * 4);
-    if (p.ground && Math.abs(p.vx) > 180 && (state.step += dt) > 0.13) { state.step = 0; dust(1, 20); }
+    if (p.ground && Math.abs(p.vx) > 180 && (state.step += dt) > 0.165) { state.step = 0; dust(1, 20); if ((state.foot = !state.foot)) sfx(`stap${Math.floor(Math.random() * 3)}`, 0, 0.5); }
     if (Math.abs(p.x - LEVEL.shade.x) < 1100) updateShade(dt);
     if (p.x > 5000 && p.x < 6700) updateMill(dt); else if (save.mill) state.mill = 1;
     if (p.x > 6600) updateCloud(dt);
@@ -281,6 +281,13 @@ export function createWorld(save, hooks) {
     const n = [...LEVEL.npcs, ...(state.shade.friend ? [state.shade] : [])].find((o) => Math.abs(o.x - p.x) < 75);
     if (n && p.ground) { const side = p.x <= n.x ? -1 : 1, d = n.x + side * 66 - p.x; p.vx = Math.abs(d) > 3 ? Math.sign(d) * 110 : 0; p.x += Math.abs(d) > 3 ? p.vx * dt : 0; p.face = p.vx ? Math.sign(p.vx) : -side; } else p.vx = 0;
     state.follow(viewW, Math.min(1, dt * 4));
+  };
+  // welke muziek en natuur horen bij deze plek?
+  const waters = [[1400, 1760], [2500, 2900], [3560, 3890]];
+  state.sound = () => {
+    const c = state.cloud, boss = !save.cloud && c.mode !== 'sleep' && c.mode !== 'happy', village = p.x > 1770 && p.x < 2520;
+    let d = 9999; for (const [a, b] of waters) d = Math.min(d, p.x < a ? a - p.x : p.x > b ? p.x - b : 0); d = Math.min(d, Math.abs(p.x - LEVEL.mill.gutter[0]) * 0.8);
+    return { theme: boss ? 'wolk' : village ? 'dorp' : save.restored ? 'blij' : 'bos', wind: save.restored ? 0.5 : 0.9, vogels: boss ? 0.15 : save.restored ? 1 : 0.5, water: Math.round(Math.max(0, 1 - d / 520) ** 1.6 * 20) / 20 };
   };
   state.follow = (viewW, k = 1) => {
     const tx = Math.max(0, Math.min(LEVEL.width - viewW, p.x + p.face * 60 - viewW / 2));

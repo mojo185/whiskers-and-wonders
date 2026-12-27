@@ -1,6 +1,6 @@
 import * as store from './save.js';
 import { input, pollInput, consume, clearPressed, onDevice, setupTouch } from './input.js';
-import { initAudio, unlockAudio, applyVolume, pauseAudio, setHappy, speak, hush, sfx } from './audio.js';
+import { initAudio, unlockAudio, applyVolume, pauseAudio, setTheme, setNature, duck, speak, hush, sfx } from './audio.js';
 import { createWorld } from './world.js';
 import { render, initRender, setSize, stats, VIEW_H } from './render.js';
 import { showMenu, closeMenu, menuOpen, updateMenu, animalCard } from './ui.js';
@@ -15,7 +15,7 @@ initAudio(settings);
 
 // een wereld op de achtergrond van het hoofdmenu
 const demo = createWorld({ ...store.newSave('fox'), restored: true, bridge: true, cloud: true, mirrors: true, mill: true }, { save() {}, talk() {}, toast() {}, restored() {} });
-setHappy(false); demo.cloud.x = -900; // wolk niet achter de titel
+demo.cloud.x = -900; // wolk niet achter de titel
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -93,7 +93,7 @@ const resume = () => { closeMenu(); clearPressed(); };
 const latestSlot = () => { const i = settings.last ?? 0; return store.load(i) ? i : [0, 1, 2].find((n) => store.load(n)); };
 
 function mainMenu(focus = 0) {
-  persist(); world = null; dialog = null; $('dialog').hidden = true; setHappy(false); hush();
+  persist(); world = null; dialog = null; $('dialog').hidden = true; hush();
   const cont = latestSlot();
   const items = [];
   if (cont !== undefined) items.push({ label: '▶ Verder spelen', go: () => play(cont) });
@@ -187,7 +187,7 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlockAudio);
 // ---------- hoofdlus ----------
 // Vaste rekenstap van 1/120 s, met een vloeiende tussenstand voor het beeld:
 // voelt op elk scherm (60, 90, 120 Hz) hetzelfde.
-const STEP = 1 / 120, before = { x: 0, y: 0, cam: 0, camY: 0 }; let acc = 0, menuTick = 0;
+const STEP = 1 / 120, before = { x: 0, y: 0, cam: 0, camY: 0 }; let acc = 0, menuTick = 0, soundT = 1;
 function simulate(dt) {
   acc = Math.min(0.1, acc + dt); let steps = 0;
   while (acc >= STEP) {
@@ -220,6 +220,10 @@ function frame(now) {
     }
   }
   if (used) clearPressed(); // een knopdruk geldt voor precies één rekenstap-ronde
+  if ((soundT += dt) > 0.25) { // vier keer per seconde is genoeg
+    soundT = 0; const m = world?.sound(); setTheme(m ? m.theme : 'blij'); setNature(m ? { wind: m.wind, vogels: m.vogels, water: m.water } : { wind: 0.4, vogels: 0.7, water: 0 });
+    duck(!!dialog || (!!world && menuOpen()));
+  }
   refreshHud();
   if (menuOpen() && (menuTick = (menuTick + dt * 30) % 1000) && Math.floor(menuTick) === Math.floor(menuTick - dt * 30)) { if (!world) demoT += dt; return; } // menu's: 30 beelden per seconde spaart batterij
   if (world) return drawWorld();

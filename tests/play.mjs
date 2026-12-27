@@ -6,7 +6,7 @@ import path from 'node:path';
 const require = createRequire(process.env.NODE_GLOBAL || '/opt/node22/lib/node_modules/');
 const { chromium } = require('playwright');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png' };
+const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 const server = http.createServer(async (q, r) => {
   const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
   try { const d = await readFile(f); r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }
@@ -14,7 +14,7 @@ const server = http.createServer(async (q, r) => {
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 const shots = process.env.SHOTS || '/tmp/ww-shots';
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 let failed = 0;
 const check = (ok, what) => { console.log(ok ? 'OK  ' : 'FOUT', what); if (!ok) failed++; };
@@ -174,6 +174,18 @@ await p.evaluate(() => { const w = window.__ww.world; w.player.x = 2412; w.playe
 // opgeslagen spellen van de vorige versie
 const oud = await p.evaluate(async () => { const m = await import('./js/save.js'); const put = (o) => { localStorage.setItem('ww.slot.2', JSON.stringify({ version: 1, animal: 'fox', sparks: [0, 11], ...o })); return m.load(2); }; const a = put({ checkpoint: 5 }), b = put({ checkpoint: 2 }); m.erase(2); const c = m.load(2) || null; void c; return a.mirrors && a.mill && !b.mirrors && a.wings === true && b.wings === false && a.sparks.length === 2; });
 check(oud, 'oude opgeslagen spellen worden goed omgezet');
+// muziek: juiste thema per plek, herhaling klopt, alles geladen
+const mus = await p.evaluate(async () => {
+  const a = await import('./js/audio.js'), { LOOPS, FX } = await import('./js/audiodata.js'), w = window.__ww.world, seen = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  a.unlockAudio(); w.s.restored = false; w.s.cloud = true;
+  for (const [n, x] of [['bos', 700], ['dorp', 2100], ['bos', 3000]]) { w.player.x = x; w.player.y = 430; w.player.on = null; for (let i = 0; i < 40 && a.audioState().playing !== n; i++) await wait(100); seen[n + x] = a.audioState().playing === n; }
+  w.s.restored = true; for (let i = 0; i < 40 && a.audioState().playing !== 'blij'; i++) await wait(100); seen.blij = a.audioState().playing === 'blij';
+  w.player.x = 2700; await wait(500); seen.water = a.audioState().level.water > 0.9; seen.fx = a.audioState().fx; seen.geheugen = a.audioState().loaded.filter((n) => ['bos', 'blij', 'dorp', 'wolk'].includes(n)).length <= 2;
+  const ac = new OfflineAudioContext(1, 100, 44100); for (const n in LOOPS) { const b = await ac.decodeAudioData(await (await fetch(`audio/${n}.mp3`)).arrayBuffer()); if (b.duration < 0.5 + LOOPS[n] + 0.2) seen['kort ' + n] = false; }
+  const fb = await ac.decodeAudioData(await (await fetch('audio/effecten.wav')).arrayBuffer()); seen.effecten = Object.values(FX).every(([s, l]) => s + l <= fb.duration + 0.01);
+  return { ...seen, status: a.audioState().state };
+});
+check(Object.values(mus).every(Boolean) && mus.status === 'running', `muziek en natuur ${JSON.stringify(mus)}`);
 // stemmen: hoorbaar, zacht genoeg en geen vervorming
 const stem = await p.evaluate(async () => { const { babble } = await import('./js/audio.js'); const o = {}; for (const id of ['owl', 'hog', 'shade', 'mouse', 'cloud']) { const ac = new OfflineAudioContext(1, 44100 * 6, 44100), end = babble(ac, ac.destination, 'De brug is weg... De toverpaddenstoelen kunnen hem laten groeien.', id, 0.05), d = (await ac.startRendering()).getChannelData(0); let pk = 0, e = 0; for (const v of d) { pk = Math.max(pk, Math.abs(v)); e += v * v; } o[id] = { sec: +end.toFixed(1), piek: +pk.toFixed(2), rms: +Math.sqrt(e / (end * 44100)).toFixed(3) }; } return o; });
 check(Object.values(stem).every((v) => v.piek < 1 && v.piek > 0.1 && v.rms > 0.03), `stemmen ${JSON.stringify(stem)}`);
@@ -234,9 +246,10 @@ await tab.screenshot({ path: `${shots}/10-tablet.png` });
 
 // ---- offline ----
 const off = await open({ viewport: { width: 1280, height: 720 } });
-await off.evaluate(() => navigator.serviceWorker.ready); await off.waitForTimeout(800);
+await off.evaluate(() => navigator.serviceWorker.ready); await off.waitForTimeout(2500);
 await off.context().setOffline(true); await off.reload(); await off.waitForFunction(() => window.__ww?.ready); await off.waitForTimeout(800);
 check(await off.getByText('Nieuw spel').isVisible(), 'werkt zonder internet');
+check(await off.evaluate(async () => (await fetch('audio/dorp.mp3')).ok && (await fetch('audio/effecten.wav')).ok), 'muziek werkt zonder internet');
 
 check(errors.length === 0, `geen fouten in de console ${errors.join(' | ')}`);
 await browser.close(); server.close();

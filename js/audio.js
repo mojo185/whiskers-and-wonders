@@ -1,67 +1,64 @@
-// Alle muziek en geluiden worden hier gemaakt, er zijn geen geluidsbestanden.
-let ctx, musicGain, sfxGain, timer, step = 0, nextAt = 0, settings, happy = false;
+// Muziek en geluid. De bestanden komen uit tools/muziek.py; hier worden ze alleen gemengd.
+import { LOOPS, FX } from './audiodata.js';
+const PRE = 0.5; // aanloop in elk bestand, zodat de herhaling naadloos is
+let ctx, musicGain, duckGain, sfxGain, natureGain, settings, fxBuffer = null, wanted = 'bos', playing = null, quiet = false;
+const buffers = new Map(), loading = new Map(), nature = {}, level = { wind: 0, vogels: 0, water: 0 };
 
 export function initAudio(s) { settings = s; }
+export const audioState = () => ({ state: ctx?.state, playing: playing?.name, wanted, loaded: [...buffers.keys()], fx: !!fxBuffer, level: { ...level } });
 export function unlockAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   if (!ctx) {
-    ctx = new AC();
-    musicGain = ctx.createGain(); sfxGain = ctx.createGain();
-    musicGain.connect(ctx.destination); sfxGain.connect(ctx.destination);
+    ctx = new AC({ latencyHint: 'interactive' });
+    const g = (to) => { const n = ctx.createGain(); n.connect(to); return n; };
+    musicGain = g(ctx.destination); duckGain = g(musicGain); sfxGain = g(ctx.destination); natureGain = g(sfxGain);
     applyVolume();
-    timer = setInterval(schedule, 100);
+    load('effecten', 'wav').then((b) => { fxBuffer = b; }).catch(warn);
+    playMusic(); for (const n of ['wind', 'vogels', 'water']) startNature(n);
   }
-  if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+  if (ctx.state !== 'running' && !document.hidden) ctx.resume();
 }
+const warn = (e) => console.warn('[geluid]', e);
 export function applyVolume() {
   if (!ctx) return;
-  musicGain.gain.value = settings.music / 10 * 0.35;
-  sfxGain.gain.value = settings.sfx / 10 * 0.6;
+  musicGain.gain.value = (settings.music / 10) ** 1.4 * 1.5;
+  sfxGain.gain.value = (settings.sfx / 10) ** 1.4 * 1.1;
 }
 export function pauseAudio(p) { if (ctx) p ? ctx.suspend() : ctx.resume(); if (p) window.speechSynthesis?.cancel(); }
-export function setHappy(h) { happy = h; }
 
-function tone(freq, at, dur, type, vol, out, slide) {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, at);
-  if (slide) o.frequency.exponentialRampToValueAtTime(slide, at + dur);
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(vol, at + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(g).connect(out); o.start(at); o.stop(at + dur + 0.05);
+function load(name, ext = 'mp3') {
+  if (buffers.has(name)) return Promise.resolve(buffers.get(name));
+  if (!loading.has(name)) loading.set(name, fetch(`audio/${name}.${ext}`).then((x) => { if (!x.ok) throw new Error(`${name}: ${x.status}`); return x.arrayBuffer(); }).then((d) => new Promise((ok, no) => ctx.decodeAudioData(d, ok, no))).then((b) => { buffers.set(name, b); return b; }).finally(() => loading.delete(name)));
+  return loading.get(name);
 }
-const MELODY = [392,0,440,0,523,0,440,0,392,330,0,0,294,0,330,0, 392,0,440,0,523,587,0,523,440,0,392,0,330,0,0,0];
-const BASS = [131,110,147,98];
-function schedule() {
-  if (!ctx || ctx.state !== 'running') return;
-  if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05;
-  while (nextAt < ctx.currentTime + 0.3) {
-    const n = MELODY[step % MELODY.length];
-    if (n) tone(happy ? n * 1.5 : n, nextAt, happy ? 0.5 : 0.9, 'triangle', 0.25, musicGain);
-    if (step % 8 === 0) tone(BASS[(step / 8) % 4], nextAt, 1.8, 'sine', 0.5, musicGain);
-    if (happy && step % 4 === 2) tone(BASS[Math.floor(step / 8) % 4] * 4, nextAt, 0.3, 'sine', 0.15, musicGain);
-    nextAt += happy ? 0.24 : 0.34; step++;
-  }
+function loop(name, buffer, out) {
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + LOOPS[name];
+  g.gain.value = 0; s.connect(g).connect(out); s.start(0, PRE); return { name, s, g };
 }
-export function sfx(name, freq) {
-  if (!ctx || ctx.state !== 'running') return;
-  const t = ctx.currentTime;
-  const notes = (list, gap, dur, type = 'triangle') => list.forEach((f, i) => tone(f, t + i * gap, dur, type, 0.4, sfxGain));
-  if (name === 'jump') tone(280, t, 0.16, 'sine', 0.35, sfxGain, 560);
-  else if (name === 'flutter') { tone(420, t, 0.2, 'sine', 0.32, sfxGain, 900); tone(840, t + 0.06, 0.16, 'triangle', 0.14, sfxGain, 1400); }
-  else if (name === 'giggle') notes([700, 880, 740, 990], 0.08, 0.1, 'sine');
-  else if (name === 'turn') notes([660, 990], 0.05, 0.14, 'sine');
-  else if (name === 'plop') tone(420, t, 0.12, 'sine', 0.25, sfxGain, 240);
-  else if (name === 'boing') tone(180, t, 0.26, 'sine', 0.4, sfxGain, 520);
-  else if (name === 'land') tone(130, t, 0.08, 'sine', 0.3, sfxGain, 70);
-  else if (name === 'spark') notes([988, 1319], 0.07, 0.18, 'sine');
-  else if (name === 'note') notes([freq], 0, 0.5);
-  else if (name === 'soft') notes([330, 262], 0.14, 0.25, 'sine');
-  else if (name === 'splash') tone(600, t, 0.3, 'sine', 0.3, sfxGain, 120);
-  else if (name === 'good') notes([523, 659, 784, 1047], 0.12, 0.4);
-  else if (name === 'win') notes([523, 659, 784, 659, 784, 1047, 1319], 0.18, 0.7);
-  else if (name === 'ui') notes([660], 0, 0.08, 'sine');
+// vloeiend overgaan naar een ander thema; alleen het klinkende thema blijft in het geheugen
+function playMusic() {
+  if (!ctx || playing?.name === wanted) return;
+  const name = wanted;
+  load(name).then((b) => {
+    if (name !== wanted || playing?.name === name) return;
+    const old = playing, now = ctx.currentTime; playing = loop(name, b, duckGain); playing.g.gain.setTargetAtTime(1, now, old ? 0.6 : 1.1);
+    if (old) { old.g.gain.cancelScheduledValues(now); old.g.gain.setTargetAtTime(0, now, 0.5); old.s.stop(now + 3); }
+    for (const k of Object.keys(LOOPS)) if (k !== name && !nature[k]) buffers.delete(k);
+  }).catch(warn);
+}
+export function setTheme(name) { if (name !== wanted) { wanted = name; playMusic(); } }
+export function duck(on) { if (ctx && on !== quiet) { quiet = on; duckGain.gain.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, 0.25); } }
+function startNature(name) { load(name).then((b) => { nature[name] = loop(name, b, natureGain); nature[name].g.gain.setTargetAtTime(level[name], ctx.currentTime, 0.8); }).catch(warn); }
+export function setNature(v) {
+  for (const k in v) { if (Math.abs(v[k] - level[k]) < 0.03 && (v[k] !== 0 || level[k] === 0)) continue; level[k] = v[k]; if (ctx && nature[k]) nature[k].g.gain.setTargetAtTime(v[k], ctx.currentTime, 0.35); }
+}
+export function sfx(name, freq, vol = 1) {
+  if (!fxBuffer || ctx.state !== 'running' || !settings.sfx) return;
+  const [at, len] = FX[name] || []; if (at === undefined) return;
+  const s = ctx.createBufferSource(); s.buffer = fxBuffer; s.playbackRate.value = freq ? freq / 523.25 : name.startsWith('stap') || name === 'spark' ? 0.95 + Math.random() * 0.1 : 1;
+  if (vol === 1) s.connect(sfxGain); else { const g = ctx.createGain(); g.gain.value = vol; s.connect(g).connect(sfxGain); }
+  s.start(0, at, len);
 }
 // Fantasiestemmetjes: zachte lettergrepen op de klinkers van de zin, elk figuur een eigen klank.
 const VOWEL = { a: [760, 1250], e: [520, 1750], i: [360, 2100], o: [460, 880], u: [380, 1250] };
@@ -98,7 +95,7 @@ export function speak(text, id = 'owl') {
   if (settings.stem === 'uit' || !settings.sfx) return;
   if (settings.stem === 'toestel') return deviceVoice(text);
   if (!ctx || ctx.state !== 'running') return;
-  talkGain = ctx.createGain(); talkGain.gain.value = 0.9; talkGain.connect(sfxGain); babble(ctx, talkGain, text, id, ctx.currentTime + 0.05);
+  talkGain = ctx.createGain(); talkGain.gain.value = 0.55; talkGain.connect(sfxGain); babble(ctx, talkGain, text, id, ctx.currentTime + 0.05);
 }
 function deviceVoice(text) {
   const s = window.speechSynthesis; if (!s) return;
