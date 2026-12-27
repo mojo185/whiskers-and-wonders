@@ -1,5 +1,5 @@
 // Offline spelen. Online wordt eerst de nieuwste versie opgehaald, anders de bewaarde.
-const CACHE = 'ww-v5';
+const CACHE = 'ww-v6';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['main', 'input', 'save', 'audio', 'world', 'render', 'level', 'characters', 'ui', 'gl', 'art', 'symbols'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });

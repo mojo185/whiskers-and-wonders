@@ -14,6 +14,17 @@
 
 - **Ruime sprongen:** 155 hoog (was 128), landen met een teen op de rand, 0,18 s speling, kort tikken geeft bijna een volle sprong. In het water vallen brengt je terug naar de oever waar je sprong.
 
+- **Lichtpuzzel:** drie spiegels met twee standen sturen een straal naar een bloemknop; de juiste spiegel licht op na 25 s.
+- **Waterrad:** duw de eikel in de kuil, de goot kantelt, het rad laat de bloemlift varen. De eikel kan nooit vast komen te zitten.
+- **Mopperwolk (finale):** roze cirkel = hier valt iets. Na 2 tot 3 keer vallen is hij moe en kun je hem kietelen of op hem springen (3x). Botsen kost niets; na vier botsingen krijg je meer tijd.
+- **Moe Muis:** knuffel op de hoge tak bij het begin; beloning is een lampjesslinger in het dorp.
+
+## Prestaties
+- Tekenlijst per beeld: 1 upload, atlassen voor kleine sprites, drie wisselende buffers.
+- Verre lagen op halve resolutie; dynamische resolutie met verscherping (CAS-principe) naar een vast, scherp scherm.
+- Vaste rekenstap van 1/120 s met tussenstand; menu's op 30 beelden per seconde.
+- Meet bij elke wijziging; *Snelheid tonen* bij Instellingen geeft beelden per seconde op het toestel.
+
 ## Structuur
 | Bestand | Taak |
 |---|---|
@@ -39,7 +50,7 @@
 
 ## Nog te doen
 - Testen door een kind, op echte toestellen en met echte Bluetooth-controllers.
-- Uit de MVP: nog minstens 2 puzzels, 1 geheim, een finale-uitdaging en een groter dorp.
+- MVP-inhoud is aanwezig; nog te bevestigen door een kind te laten spelen.
 - Controllerknoppen staan in gesprekken en bedieningsscherm, nog niet als icoon boven voorwerpen.
 - Muziek is eenvoudig; per gebied komt een eigen thema.
 - Taal staat nog niet in een apart vertaalbestand (menuteksten zitten in main.js).

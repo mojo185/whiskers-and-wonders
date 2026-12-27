@@ -20,13 +20,15 @@ export async function initRender(cv, onProgress) {
   cv.addEventListener('webglcontextrestored', () => initRender(cv), { once: true });
 }
 export function setSize(w, h, d) { cssW = w; cssH = h; dpr = d; size(); }
-function size() { if (!G) return; const s = Math.min(dpr, (TOUCH ? 900 : 1200) / cssH, (TOUCH ? 1700 : 2200) / cssW) * q, w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } G.resize(w, h); }
+// het scherm blijft scherp; alleen de wereld erachter krijgt een beweeglijke resolutie
+function size() { if (!G) return; const s = Math.min(dpr, (TOUCH ? 900 : 1200) / cssH, (TOUCH ? 1700 : 2200) / cssW), w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } G.resize(Math.round(w * q), Math.round(h * q)); }
+export const stats = () => ({ fps, scale: q, ...(G?.stats() || {}) });
 // zwakker toestel: vanzelf iets minder pixels in plaats van haperen
-let sum = 0, cnt = 0, calm = false;
+let sum = 0, cnt = 0, calm = false, fps = 60;
 function adapt(now) {
   const d = now - prev; prev = now; if (FIXED || d > 250) return;
   sum += d; if (++cnt < 40) return;
-  const avg = sum / cnt; sum = cnt = 0;
+  const avg = sum / cnt; fps = Math.round(1000 / avg); sum = cnt = 0;
   if (avg > 18.6) { fast = 0; if (q > 0.5) { q = Math.max(0.5, q - (avg > 26 ? 0.2 : 0.1)); size(); } else calm = true; }
   else if (++fast > 40 && q < 1 && !calm) { q = Math.min(1, q + 0.1); fast = 0; size(); }
 }
@@ -39,9 +41,9 @@ function put(s, x, y, o = {}) {
   const cs = rot ? Math.cos(rot) : 1, sn = rot ? Math.sin(rot) : 0, ls = l + sway, rs = r + sway;
   v[0] = x + ls * cs - t * sn; v[1] = y + ls * sn + t * cs; v[2] = x + rs * cs - t * sn; v[3] = y + rs * sn + t * cs;
   v[4] = x + r * cs - b * sn; v[5] = y + r * sn + b * cs; v[6] = x + l * cs - b * sn; v[7] = y + l * sn + b * cs;
-  const c = tint || WHITE; G.quad(s.t, v, FULL, c[0], c[1], c[2], a, fog, blur, solid);
+  const c = tint || WHITE; G.quad(s.t, v, s.uv || FULL, c[0], c[1], c[2], a, fog, blur, solid);
 }
-const land = LEVEL.solids.filter((g) => !g.block).sort((a, b) => a.x - b.x), PONDS = land.slice(1).map((g, i) => [land[i].x + land[i].w, g.x]);
+const land = LEVEL.solids.filter((g) => !g.block && !g.hidden).sort((a, b) => a.x - b.x), PONDS = land.slice(1).map((g, i) => [land[i].x + land[i].w, g.x]);
 const VERT = new Float32Array(8), WHITE = [1, 1, 1], FULL = [0, 0, 1, 1]; let vx0 = 0, vx1 = 0;
 const light = (x, y, r, c, a = 1, solid = 0) => put(A.glow, x, y, { k: r / 64, tint: c, a, solid });
 function strip(s, off, x0, x1, y, o = {}) { const k = o.k || 1, w = s.w * k, u0 = (x0 + off) / w, t = y - s.ay * k; G.quad(s.t, [x0, t, x1, t, x1, t + s.h * k, x0, t + s.h * k], [u0, 0, u0 + (x1 - x0) / w, 1], ...(o.tint || WHITE), o.a ?? 1, o.fog || 0, o.blur || 0, 1); }
@@ -57,7 +59,7 @@ export function render(state, w, settings) {
   G.begin(base, [0.66, 0.89, 0.86]); vx0 = 0; vx1 = w;
   // kleurgolf vanuit de Hartboom
   const tr = LEVEL.tree, full = bloom >= 1 ? 1 : 0, waveW = bloom > 0 && !full ? Math.pow(bloom, 1.5) * 2300 : 0;
-  const heroR = 105 + s.sparks.length * 9 + (s.bridge ? 25 : 0) + (s.seed ? 40 : 0);
+  const heroR = 105 + s.sparks.length * 9 + (s.bridge ? 25 : 0) + (s.seed ? 40 : 0) + (s.cloud ? 120 : state.cloud.hits * 45);
   const alive = (x, y) => (full ? 1 : Math.max(waveW ? smooth(-40, 140, waveW - Math.hypot(x - tr.x, y - 330)) : 0, smooth(heroR + 40, heroR * 0.45, Math.hypot(x - player.x, y - player.y))));
   const gold = [1, 0.86, 0.5], wind = (i, k = 1) => (Math.sin(t * 0.9 + i * 1.7) + Math.sin(t * 2.1 + i) * 0.35) * k;
 
@@ -71,7 +73,8 @@ export function render(state, w, settings) {
   const T3 = ['treeB', 'treeA', 'treeB', 'treeC'];
   each(cam, w, 0.2, 105, (x, i) => put(A[T3[((i % 4) + 4) % 4]], x, 476 + Y(0.2), { k: 0.5 + rnd(i + 2) * 0.22, fog: 0.72, blur: 0.8 }));
   each(cam - t * 14, w, 0.24, 380, (x) => put(A.mist, x, 440 + Y(0.24), { kx: 1.6, ky: 1.5, a: 0.75, tint: [0.92, 1, 0.94] }));
-  each(cam, w, 0.36, 190, (x, i) => put(A[T3[(((i * 3) % 4) + 4) % 4]], x, 486 + Y(0.36), { k: 0.74 + rnd(i + 8) * 0.26, fog: 0.46, blur: 0.4, sway: wind(i, 3), flip: rnd(i + 1) > 0.5 ? 1 : -1 }));
+  each(cam, w, 0.36, 210, (x, i) => put(A[T3[(((i * 3) % 4) + 4) % 4]], x, 486 + Y(0.36), { k: 0.74 + rnd(i + 8) * 0.26, fog: 0.46, blur: 0.4, sway: wind(i, 3), flip: rnd(i + 1) > 0.5 ? 1 : -1 }));
+  G.farDone(); // alles hierboven is mistig en ver: halve resolutie volstaat
   // schuine zonnebundels tussen de bomen
   if (!low) for (let i = 0; i < 7; i++) { const x = ((i * 190 - cam * 0.3) % (w + 300) + w + 300) % (w + 300) - 60, a = (0.1 + 0.07 * Math.sin(t * 0.5 + i * 2)) * (0.6 + bloom * 0.6); put(A.glow, x - 70, 230, { kx: 0.55 + rnd(i) * 0.5, ky: 5.4, rot: 0.42, tint: [1, 0.9, 0.62], a, solid: 0 }); }
   each(cam - t * 20, w, 0.45, 430, (x) => put(A.mist, x, 452 + Y(0.45), { kx: 1.7, ky: 1.3, a: 0.6, tint: [0.86, 1, 0.92] }));
@@ -83,7 +86,7 @@ export function render(state, w, settings) {
   // --- de wereld zelf ---
   const wv = [base[0], base[1], base[2] - cam * base[0], base[3] - camY * base[1]]; G.setView(wv); vx0 = cam; vx1 = cam + w;
   LEVEL.houses.forEach((x, i) => { put(A['house' + i % 3], x, 432, { k: i === 1 ? 0.86 : 1, flip: i % 2 ? -1 : 1 }); for (let j = 0; j < 4; j++) { const u = (t * 0.16 + j / 4 + i * 0.3) % 1; put(A.glow, x + 34 + Math.sin(u * 5 + i) * 9, 236 - u * 80, { k: 0.12 + u * 0.34, tint: [0.95, 0.95, 1], a: 0.3 * (1 - u), solid: 0.6 }); } G.setKeep(1); const hk = i === 1 ? 0.86 : 1, hf = i % 2 ? -1 : 1; for (const [wx, wy, r] of [[24, -52, 26], [-24, -78, 21], [9, -140, 25]]) light(x + wx * hk * hf, 432 + wy * hk, r + Math.sin(t * 3 + wx) * 1.2, [1, 0.74, 0.3], 0.8, 0.75); G.setKeep(0); });
-  G.setKeep(1); for (const x of [1430, 1760, 2215, 2470, 2935, 3270, 3945, 5040]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1430 ? 1 : -1 }); light(x + (x === 2470 || x === 1430 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
+  G.setKeep(1); for (const x of [1430, 1760, 2215, 2470, 2935, 3270, 3945, 4470, 5110, 6260, 7110]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1430 ? 1 : -1 }); light(x + (x === 2470 || x === 1430 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
   // Hartboom
   const pulse = 1 + Math.max(0, Math.sin(t * (s.restored ? 2.6 : 1.3))) * 0.07;
   if (bloom > 0) light(tr.x, 200, 330, [1, 0.62, 0.72], Math.min(1, bloom * 2) * 0.3);
@@ -95,18 +98,43 @@ export function render(state, w, settings) {
   // boomholte
   put(A.giant, 664, 436, { k: 0.8, kx: 0.62 }); put(A.hollow, 778, 104, { sway: wind(1, 2) }); light(770, 118, 120, gold, 0.28 * (1 - state.cover));
   // grond
-  for (const g of LEVEL.solids) if (!g.block) { const a = Math.max(vx0 - 2, g.x), b = Math.min(vx1 + 2, g.x + g.w); if (b > a) strip(A.ground, 0, a, b, g.y, {}); for (const [x, f] of [[g.x, -1], [g.x + g.w, 1]]) if (x > 0 && x < LEVEL.width) put(A.cliff, x, g.y, { flip: f }); }
+  for (const g of LEVEL.solids) if (!g.block && !g.hidden) { const a = Math.max(vx0 - 2, g.x), b = Math.min(vx1 + 2, g.x + g.w); if (b > a) strip(A.ground, 0, a, b, g.y, {}); for (const [x, f] of [[g.x, -1], [g.x + g.w, 1]]) if (x > 0 && x < LEVEL.width) put(A.cliff, x, g.y, { flip: f }); }
   G.setKeep(0.5); for (const g of LEVEL.solids) if (g.block) put(A[g.block], g.x, g.y);
   for (const p of LEVEL.ledges) { const mx = p.x + p.w / 2, on = Math.abs(player.x - mx) < p.w / 2 && player.y === p.y ? 1 : 0; if (p.kind === 'shroom') put(A.shroomLedge, mx, p.y, { ky: Math.min(1, (430 - p.y + 26) / 270), kx: p.w / 112 }); else if (p.kind === 'stone') put(A.stone, mx, p.y, { kx: p.w / 90 }); else put(A['branch' + p.w], p.x, p.y, { rot: on * 0.006 }); }
   G.setKeep(0);
   // gras en bloemen: bloemen gaan open waar kleur is
-  for (const g of LEVEL.solids) { const gap = 23, big = !g.block; for (let i = Math.max(1, Math.floor((vx0 - g.x) / gap) - 1); i * gap < g.w - 14 && g.x + i * gap < vx1 + 30; i++) { const n = i + g.x, x = g.x + i * gap + rnd(n) * 14, push = Math.max(0, 1 - Math.abs(x - player.x) / 34) * (Math.abs(player.y - g.y) < 20 ? 1 : 0) * Math.sign(x - player.x || 1) * 12, r = rnd(n + 40);
+  for (const g of LEVEL.solids) { const gap = 23, big = !g.block && !g.hidden; for (let i = Math.max(1, Math.floor((vx0 - g.x) / gap) - 1); i * gap < g.w - 14 && g.x + i * gap < vx1 + 30; i++) { const n = i + g.x, x = g.x + i * gap + rnd(n) * 14, push = Math.max(0, 1 - Math.abs(x - player.x) / 34) * (Math.abs(player.y - g.y) < 20 ? 1 : 0) * Math.sign(x - player.x || 1) * 12, r = rnd(n + 40);
     if (r < 0.42) put(A.grass, x, g.y + 5, { k: 0.55 + rnd(n + 3) * 0.55, sway: wind(n * 0.3, 3) + push }); else if (big && r > 0.93) put(A.glowbell, x, g.y + 4, { k: 0.75 + rnd(n) * 0.3, sway: wind(n, 3) + push });
     if (r > 0.36 && r < 0.93) { const k = alive(x, g.y) * (0.5 + rnd(n + 7) * 0.45); if (k > 0.03) put(A['flower' + Math.floor(rnd(n + 11) * 4)], x + 5, g.y + 4, { k, sway: wind(n, 2.5) + push }); } } }
   // brug
   const br = LEVEL.bridge, gr = state.bridgeGrow; G.setKeep(1); if (gr > 0) { const n = 10; for (let i = 0; i < n; i++) { const u = smooth(i / n, i / n + 0.16, gr); if (u > 0) { put(A.plank, br.x + i * 40 + 20 * (1 - u), br.y, { k: u, rot: (1 - u) * 0.8 }); if (u < 1) light(br.x + i * 40 + 20, br.y, 60, gold, 1 - u); } } for (const e of [br.x - 6, br.x + br.w * gr]) put(A.bushA, e, br.y + 8, { k: 0.24 }); for (let i = 0; i < 9; i++) if (gr > i / 9) put(A['flower' + i % 4], br.x + 22 + i * 44, br.y + 5, { k: 0.45, sway: wind(i, 1.5) }); }
   // --- dingen die altijd kleur houden ---
   G.setKeep(1);
+  const seen = (a, b) => b > vx0 && a < vx1;
+  // lampjesslinger in het dorp, na het helpen van Moe Muis
+  if (s.plush === 2 && seen(1760, 2450)) for (let i = 0; i <= 26; i++) { const u = i / 26 * 3, k = u % 1, x = 1770 + i * 25.5, y = 268 + Math.sin(k * Math.PI) * 34 + Math.sin(t * 1.4 + i) * 1.5, c = [[1, 0.8, 0.35], [1, 0.5, 0.7], [0.5, 0.9, 1], [0.7, 1, 0.5]][i % 4]; light(x, y, 26 + Math.sin(t * 3 + i * 2) * 4, c, 1, 0.45); put(A.glow, x, y, { k: 0.14, tint: [1, 1, 0.92] }); }
+  // lichtpuzzel
+  const Q = LEVEL.light; if (seen(4440, 5140)) {
+    put(A.lamp, 4508, 432); light(4508, 380, 80 + Math.sin(t * 2) * 6, [0.6, 0.9, 1], 0.5);
+    const open = s.mirrors ? smooth(1, 0.4, state.gate) : 0; if (state.gate > 0.02) { G.setKeep(0.5); put(A.gate, Q.gate, 434 - (1 - state.gate) * 420, { a: Math.min(1, state.gate * 2), sway: wind(2, 3) }); G.setKeep(1); }
+    put(A.windflower, Q.flower[0], 434, { k: 0.42 + 0.5 * open, tint: open ? WHITE : [0.75, 0.7, 0.95], sway: wind(5, 3) }); if (open) light(Q.flower[0], 360, 110, [1, 0.65, 0.9], 0.5 * open);
+    for (let i = 1; i < state.beam.length; i++) { const [x0, y0] = state.beam[i - 1], [x1, y1] = state.beam[i], l = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2; for (const [w2, al] of [[0.3, 0.55], [0.1, 1]]) put(A.beam, mx, my, { kx: l / 64, ky: w2 * (1 + Math.sin(t * 7) * 0.06), rot: a, tint: w2 > 0.2 ? [0.55, 0.85, 1] : WHITE, a: al, solid: 0.1 }); for (let j = 0; j < l / 60; j++) { const u = ((t * 1.6 + j) * 60 % l) / l; light(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, 9, WHITE, 0.8); } light(x1, y1, 34, [0.7, 0.92, 1], 0.7); }
+    Q.mirrors.forEach((m, i) => { put(A.stand, m.x, m.feet + 2, { ky: 0.85 }); const h = state.lightHint === i; light(m.x, m.y, h ? 62 + Math.sin(t * 6) * 14 : 44, h ? gold : [0.8, 0.85, 1], h ? 0.9 : 0.35); put(A.mirror, m.x, m.y, { rot: -state.angles[i] * Math.PI / 4, k: 0.86 }); });
+  }
+  // waterrad en lift
+  const M = LEVEL.mill; if (seen(5180, 6160)) {
+    const tl = -0.2 + 0.4 * smooth(0, 0.6, state.mill), [gx, gy] = M.gutter, sd = tl > 0 ? 1 : -1, ex = gx + sd * 100, ey = gy + 100 * Math.abs(Math.sin(tl)), to = sd > 0 ? M.wheel[1] - 48 : 428;
+    const pour = (x, y0, y1) => { put(A.fall, x, y0, { ky: (y1 - y0) / 200, a: 0.9, solid: 0.8 }); for (let j = 0; j < 7; j++) { const u = (t * 1.5 + j / 7) % 1; light(x + Math.sin(j * 9) * 8, y0 + (y1 - y0) * u, 9, [0.85, 0.97, 1], 0.7); } light(x, y1, 34 + Math.sin(t * 9) * 5, [0.8, 0.95, 1], 0.7, 0.3); };
+    G.setKeep(0.7); pour(gx - 30, -120, gy - 6); if (Math.abs(tl) > 0.03) pour(ex, ey, to);
+    put(A.glow, M.bowl, 290, { kx: 0.03, ky: 2.1, tint: [0.45, 0.3, 0.22] }); put(A.gutter, gx, gy, { rot: tl }); put(A.wheel, M.wheel[0], M.wheel[1], { rot: state.wheel }); put(A.stand, M.wheel[0], 432, { ky: 1.7, kx: 1.2 });
+    G.setKeep(1); put(A.bowl, M.bowl, 428); if (!s.mill) light(M.bowl, 424, 52 + Math.sin(t * 3) * 8, gold, 0.6);
+    put(A.acorn, state.acorn.x, 430 - 27 + (s.mill ? 12 : 0), { rot: state.acorn.spin });
+    // rots met verborgen grot
+    G.setKeep(0.35); if (state.cave > 0.02) put(A.caveroom, 5850, 130); if (state.cave < 0.98) put(A.rockwall, 5850, 130, { a: 1 - state.cave * 0.94 }); G.setKeep(0.5); put(A.cliffTop, 5850, 130); G.setKeep(1);
+    if (!s.trail) { light(LEVEL.cave.x, 392, 70 + Math.sin(t * 3) * 8, [0.6, 0.9, 1], 0.7 * state.cave); put(A.flare, LEVEL.cave.x, 392, { k: 1.5, rot: t * 0.4, tint: [0.8, 0.95, 1], a: state.cave, solid: 0 }); put(A.spark, LEVEL.cave.x, 392 + Math.sin(t * 2) * 4, { k: 1.3, a: state.cave }); light(6112, 400, 26 + Math.sin(t * 4) * 8, [0.6, 0.9, 1], 0.8 * (1 - state.cave)); }
+    const lf = state.elevator; put(A.lift, lf.x + lf.w / 2, lf.y); if (state.mill > 0) light(lf.x + lf.w / 2, lf.y + 14, 70, [1, 0.65, 0.88], 0.35);
+  }
+  if (!s.plush) { const { x, y } = LEVEL.plush; light(x, y, 50 + Math.sin(t * 3) * 6, [1, 0.8, 0.5], 0.6); put(A.plush, x, y + 4, { rot: Math.sin(t * 1.5) * 0.1 }); }
   const sg = LEVEL.sign; put(A.signpost, sg.x, sg.y + 2); LEVEL.order.forEach((k, i) => { put(A['sym_' + k], sg.x - 40 + i * 40, sg.y - 94, { k: 0.95 }); if (i < 2) put(A.glow, sg.x - 20 + i * 40, sg.y - 94, { k: 0.07, tint: [0.45, 0.25, 0.2] }); });
   LEVEL.mushrooms.forEach((m, i) => { const lit = s.bridge || state.seq.includes(m.symbol), b = Math.max(0, state.bounce[i]), sq = Math.sin(b * 9) * b * 0.2, col = rgb(m.color), h = state.hint === m.symbol; light(m.x, m.y - 46, (lit ? 88 : 60) + (h ? 28 + Math.sin(t * 6) * 12 : Math.sin(t * 2 + i) * 4) + b * 40, col, lit || h ? 0.5 : 0.2, 0.15); put(A['note_' + m.symbol], m.x, m.y + 2, { kx: 1 + sq, ky: 1 - sq }); if (b > 0) put(A.flare, m.x, m.y - 50, { k: 1 + (1 - b) * 2, a: b, tint: col, solid: 0 }); });
   LEVEL.npcs.forEach((n) => figure(n.id, n.x, n.y + 1, (c, x, y) => drawNpc(c, n.id, x, y, t)));
@@ -124,6 +152,16 @@ export function render(state, w, settings) {
     figure('shadeling', sh.x, sh.y + 1, (c, x, y) => drawNpc(c, 'shade', x, y, t, { mode: sh.mode, dir: sh.dir, laugh: sh.laugh, friend: sh.friend, spin: sh.time * 14 }), 1.2);
     if (dizzy) for (let i = 0; i < 3; i++) { const a = t * 3.4 + i * 2.09; put(A.spark, sh.x + Math.cos(a) * 26, 374 + Math.sin(a) * 6, { k: 0.5 }); }
   }
+  // Mopperwolk
+  const cl = state.cloud; if (!s.restored && seen(cl.x - 160, cl.x + 160) || s.cloud && seen(cl.x - 160, cl.x + 160)) {
+    const glad = cl.mode === 'happy', tired = cl.mode === 'tired', by = cl.y + Math.sin(t * 1.8) * 5;
+    if (cl.mode === 'aim' && cl.aim) for (const x of cl.aim) { const u = Math.min(1, cl.time); const pl = 0.7 + 0.3 * Math.sin(t * 14); put(A.beam, x, (by + 430) / 2, { kx: (430 - by) / 64, ky: 0.95, rot: Math.PI / 2, tint: [1, 0.45, 0.6], a: 0.75 * u, solid: 0.6 }); put(A.warn, x, 424, { k: (0.5 + 0.5 * u) * (0.94 + pl * 0.08) }); }
+    for (const d of cl.drops) { put(A.warn, d.x, 424); put(A.puff, d.x, d.y, { kx: 0.95, ky: 1.1, rot: Math.sin(t * 9) * 0.08 }); }
+    light(cl.x, by, 170, glad ? [1, 0.9, 1] : tired ? [1, 0.85, 0.5] : [0.5, 0.55, 0.95], glad ? 0.5 : 0.4);
+    figure('cloudling', cl.x, by + 100, (c, x, y) => drawNpc(c, 'cloud', x, y, t, { mood: glad ? 'happy' : tired ? 'tired' : 'grumpy', laugh: cl.laugh }), 2.1);
+    if (tired) for (let i = 0; i < 3; i++) { const a = t * 2.6 + i * 2.09; put(A.spark, cl.x + Math.cos(a) * 62, by - 68 + Math.sin(a) * 9, { k: 0.6 }); }
+  }
+  if (s.plush === 1) put(A.plush, player.x - player.face * 26, player.y - 40, { k: 0.62, rot: Math.sin(t * 3) * 0.1 });
   // held
   const hy = player.y - 34; if (!low) light(player.x, hy, 96, [1, 0.8, 0.5], 0.07);
   G.setKeep(0); const gy = [...LEVEL.solids, ...LEVEL.ledges].filter((g) => player.x > g.x && player.x < g.x + g.w && g.y >= player.y - 2).reduce((m, g) => Math.min(m, g.y), 999); if (gy < 900) put(A.glow, player.x, gy + 3, { kx: 0.44 - Math.min(0.24, (gy - player.y) / 500), ky: 0.09, tint: [0.03, 0.03, 0.12], a: 0.62 }); G.setKeep(1);
@@ -137,7 +175,7 @@ export function render(state, w, settings) {
   G.setKeep(0);
   // vlinders en vallende bloesem in het levende bos
   if (bloom > 0.3) for (let i = 0; i < 26; i++) { const x = ((rnd(i) * 900 + t * (12 + rnd(i + 3) * 18)) % 900) + cam + w / 2 - 450, y = ((rnd(i + 6) * 460 + t * (22 + rnd(i) * 20)) % 460) - 20; if (Math.abs(x - tr.x) < 900) put(A.petal, x + Math.sin(t + i) * 16, y, { rot: t * (0.8 + rnd(i)) + i, kx: Math.sin(t * 2 + i), k: 0.7, a: Math.min(1, (bloom - 0.3) * 2) }); }
-  for (let i = 0; i < 21; i++) { const bx = 260 + i * 262 + Math.sin(t * 0.4 + i * 2) * 60, by = 350 + Math.sin(t * 0.9 + i) * 34, k = alive(bx, by); if (k > 0.05) { const f = 0.25 + 0.75 * Math.abs(Math.sin(t * 9 + i)); for (const e of [-1, 1]) put(A.wing, bx, by, { kx: f * k * 0.62, k: k * 0.62, flip: e, rot: 0.25 }); } }
+  for (let i = 0; i < 29; i++) { const bx = 260 + i * 262 + Math.sin(t * 0.4 + i * 2) * 60, by = 350 + Math.sin(t * 0.9 + i) * 34, k = alive(bx, by); if (k > 0.05) { const f = 0.25 + 0.75 * Math.abs(Math.sin(t * 9 + i)); for (const e of [-1, 1]) put(A.wing, bx, by, { kx: f * k * 0.62, k: k * 0.62, flip: e, rot: 0.25 }); } }
 
   // --- water, daarna pas de voorgrond ---
   const ponds = PONDS.filter(([a, b]) => b > cam && a < cam + w), wl = 466 - camY;

@@ -51,6 +51,8 @@ export function sfx(name, freq) {
   if (name === 'jump') tone(280, t, 0.16, 'sine', 0.35, sfxGain, 560);
   else if (name === 'flutter') { tone(420, t, 0.2, 'sine', 0.32, sfxGain, 900); tone(840, t + 0.06, 0.16, 'triangle', 0.14, sfxGain, 1400); }
   else if (name === 'giggle') notes([700, 880, 740, 990], 0.08, 0.1, 'sine');
+  else if (name === 'turn') notes([660, 990], 0.05, 0.14, 'sine');
+  else if (name === 'plop') tone(420, t, 0.12, 'sine', 0.25, sfxGain, 240);
   else if (name === 'boing') tone(180, t, 0.26, 'sine', 0.4, sfxGain, 520);
   else if (name === 'land') tone(130, t, 0.08, 'sine', 0.3, sfxGain, 70);
   else if (name === 'spark') notes([988, 1319], 0.07, 0.18, 'sine');
@@ -67,6 +69,8 @@ export const VOICES = {
   owl:   { f: 262, speed: 0.15,  size: 1.0,  vib: 5,  tune: [0, 2, 4, 2, 5, 4, 2, 0], warm: 1500 },   // warme oma
   hog:   { f: 349, speed: 0.115, size: 1.16, vib: 3,  tune: [0, 4, 2, 5, 4, 7, 5, 2], warm: 2100 },   // vrolijk en vlug
   shade: { f: 494, speed: 0.095, size: 1.34, vib: 10, tune: [0, 5, 7, 4, 9, 7, 5, 4], warm: 2600 },   // giebelig
+  mouse: { f: 415, speed: 0.11,  size: 1.24, vib: 6,  tune: [0, 2, 5, 4, 7, 5, 4, 2], warm: 2200 },   // lief piepstemmetje
+  cloud: { f: 196, speed: 0.17,  size: 0.9,  vib: 7,  tune: [0, 3, 2, 5, 3, 2, 0, 2], warm: 1200 },   // brommerig maar zacht
 };
 export function syllables(text) { return text.toLowerCase().split(/\s+/).filter(Boolean).flatMap((w) => { const v = (w.match(/[aeiouy]+/g) || ['e']).map((x) => (x[0] === 'y' ? 'i' : x[0])); return [...v.map((x, i) => ({ v: x, first: i === 0 })), { rest: /[.!?,]/.test(w) ? 2.2 : 0.35 }]; }); }
 export function babble(ac, out, text, id, t0, vol = 1) {

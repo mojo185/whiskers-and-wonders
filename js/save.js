@@ -1,5 +1,5 @@
 // Lokale, versieerbare opslag. Eerst een reservekopie, dan pas het echte vak.
-const VERSION = 2;
+const VERSION = 3;
 const key = (i) => `ww.slot.${i}`;
 const memory = {};
 
@@ -12,13 +12,15 @@ function set(k, v) {
 
 export function newSave(animal) {
   return { version: VERSION, animal, checkpoint: 0, talkedOwl: false, bridge: false, seed: false,
-    restored: false, wings: false, shadeFriend: false, crownFound: false, crownOn: false, sparks: [] };
+    restored: false, wings: false, shadeFriend: false, mirrors: false, mill: false, plush: 0, trail: false, trailOn: false, cloud: false, crownFound: false, crownOn: false, sparks: [] };
 }
 function migrate(d) {
   if (!d || typeof d !== 'object' || !d.animal) return null;
   const s = { ...newSave(d.animal), ...d, version: VERSION };
   // versie 1 kende de oefenmuur niet: wie er al voorbij was, krijgt de vleugels mee
   if ((d.version || 1) < 2 && (d.checkpoint === 5 || d.restored)) s.wings = true;
+  // versie 2 kende de puzzels en de Mopperwolk niet: wie er voorbij was, vindt ze opgelost
+  if ((d.version || 1) < 3) { if (d.checkpoint === 5 || d.seed || d.restored) s.mirrors = s.mill = true; if (d.restored) s.cloud = true; }
   return s;
 }
 function parse(text) { try { return migrate(JSON.parse(text)); } catch { return null; } }
@@ -32,6 +34,6 @@ export function write(i, data) {
 export function erase(i) {
   for (const k of [key(i), key(i) + '.bak']) { delete memory[k]; try { localStorage.removeItem(k); } catch {} }
 }
-const DEFAULTS = { music: 5, sfx: 7, stem: 'fantasie', size: 1, alpha: 0.75, lowQuality: false };
+const DEFAULTS = { music: 5, sfx: 7, stem: 'fantasie', size: 1, alpha: 0.75, lowQuality: false, fps: false };
 export function loadSettings() { try { return { ...DEFAULTS, ...JSON.parse(get('ww.settings') || '{}') }; } catch { return { ...DEFAULTS }; } }
 export function saveSettings(s) { set('ww.settings', JSON.stringify(s)); }

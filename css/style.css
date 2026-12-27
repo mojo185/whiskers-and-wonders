@@ -67,3 +67,4 @@ table{margin:0 auto 10px;border-collapse:collapse}td{padding:4px 12px;text-align
 /* ruimer raakvlak voor kleine vingers */
 .tbtn::after{content:'';position:absolute;inset:-14px;border-radius:50%}
 #stickBase,#stickKnob{pointer-events:none;will-change:transform}
+#fps{position:fixed;left:50%;top:env(safe-area-inset-top);transform:translateX(-50%);z-index:7;background:#0009;color:#fff;font:14px monospace;padding:3px 10px;border-radius:0 0 8px 8px;pointer-events:none}

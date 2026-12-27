@@ -216,5 +216,34 @@ function shade(c, t, o) {
   else if (dizzy) { c.ellipse(4, 9, 3, 2.4, 0, 0, TAU); c.fill(); }
   else { c.moveTo(-3, 7); c.quadraticCurveTo(5, 13, 12, 5); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(6, 9.4); c.lineTo(8, 13); c.lineTo(9.6, 8); c.fill(); }
 }
-export function drawNpc(c, id, x, y, t, o = {}) { stage(c, x, y, (b) => (id === 'owl' ? owl(b, t) : id === 'shade' ? shade(b, t, o) : hog(b, t))); }
+function mouse(c, t, o) {
+  const b = Math.sin(t * 2.4) * 0.8; c.scale(-1, 1);
+  c.strokeStyle = '#e0a0a4'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10, -6); c.bezierCurveTo(-30, -2, -34, -20, -24 + Math.sin(t * 2) * 3, -30); c.stroke();
+  for (const x of [-6, 7]) E(c, x + 1, -3, 7, 3.8, '#e8a8a8');
+  c.fillStyle = LG(c, -16, 0, 18, 0, '#3f7a8c', '#6cc0c0', '#b4ecd8'); c.beginPath(); c.moveTo(-9, -30); c.quadraticCurveTo(-20, -12, -17, -4); c.quadraticCurveTo(0, 1, 18, -4); c.quadraticCurveTo(20, -14, 9, -30); c.fill();
+  c.fillStyle = '#fff6e6'; c.beginPath(); c.moveTo(1, -26); c.quadraticCurveTo(-6, -10, -3, -4.5); c.quadraticCurveTo(6, -3, 14, -5); c.quadraticCurveTo(14, -16, 8, -27); c.fill(); petals2(c, 6, -13, '#ff9ac0');
+  for (const s of [-1, 1]) line(c, [s * 10, -25, s * 15, -19, s * 8 + 3, -16], 5, '#b8a4a8');
+  c.translate(2, -40 - b * 0.4); for (const [x, k] of [[-14, 1], [13, 0.86]]) { E(c, x, -13, 12 * k, 12.6 * k, '#9c878e'); E(c, x + 0.8, -12.4, 8.4 * k, 9 * k, '#f6b0b4'); }
+  E(c, 0, 0, 17, 14.6, RG(c, 5, -8, 27, '#e8d8d8', '#c0aab0', '#86707c')); E(c, 8, 5, 10, 7, '#f8ece6'); E(c, 16.5, 2.6, 2.7, 2.2, '#e8708a');
+  const open = ((t + 0.9) % 4.1) < 0.14 ? 0.1 : 1; eye(c, -1, -1, 4.6, 5.8, ['#c8a070', '#6a3f28'], open, 0.6); eye(c, 11, -1.2, 3.6, 5.4, ['#c8a070', '#6a3f28'], open, 0.6);
+  E(c, -6, 6, 4, 2.6, 'rgba(255,96,110,.5)'); c.strokeStyle = '#5a2830'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(7, 7.6); c.quadraticCurveTo(11, 11, 15, 7); c.stroke();
+  // hoofddoekje
+  c.fillStyle = LG(c, -16, -16, 14, -10, '#c8406a', '#ff8fa4'); c.beginPath(); c.moveTo(-15.5, -6); c.quadraticCurveTo(-10, -18, 2, -17); c.quadraticCurveTo(12, -17, 15, -8); c.quadraticCurveTo(0, -14, -15.5, -6); c.fill(); for (const [x, y] of [[-7, -12], [1, -14.6], [8, -13]]) E(c, x, y, 1.1, 1.1, '#fff');
+}
+const petals2 = (c, x, y, col) => { for (let i = 0; i < 5; i++) E(c, x + Math.cos(i * 1.257) * 2, y + Math.sin(i * 1.257) * 2, 1.7, 1.7, col); E(c, x, y, 1.1, 1.1, '#ffe27a'); };
+// Mopperwolk: 'mood' grumpy, tired of happy; getekend rond (0,-45)
+function cloud(c, t, { mood = 'happy', laugh = 0 }) {
+  const glad = mood === 'happy' || laugh > 0, p = mood === 'happy' ? ['#ffffff', '#f4ecff', '#c8b8f0'] : ['#c8d0ea', '#8c98c4', '#4c5488'];
+  c.translate(0, -45); const s = 1 + Math.sin(t * 2.2) * 0.02; c.scale(s * (mood === 'tired' && !glad ? 1.05 : 1), s * (mood === 'tired' && !glad ? 0.88 : 1));
+  const blobs = [[-34, 8, 17], [34, 8, 17], [-20, -8, 21], [20, -9, 21], [0, -17, 25], [-12, 13, 20], [14, 13, 20], [0, 6, 25]];
+  for (const [x, y, r] of blobs) E(c, x + Math.sin(t * 1.7 + x) * 0.8, y + 2.5, r + 1.5, r, p[2]);
+  for (const [x, y, r] of blobs) E(c, x + Math.sin(t * 1.7 + x) * 0.8, y, r, r * 0.95, RG(c, x + r * 0.3, y - r * 0.5, r * 1.6, ...p));
+  const ir = mood === 'happy' ? ['#ffc8f0', '#a04ab8'] : ['#a8d8ff', '#3a5ca8'], open = glad ? 0.1 : mood === 'tired' ? 0.45 : ((t + 0.3) % 4) < 0.14 ? 0.1 : 1;
+  eye(c, -11, 0, 6.6, 7.6, ir, open, 0.2); eye(c, 11, 0, 6.6, 7.6, ir, open, 0.2);
+  for (const x of [-20, 20]) E(c, x, 10, 5, 3, 'rgba(255,120,150,.55)');
+  c.lineCap = 'round'; c.strokeStyle = '#3a3560'; c.lineWidth = 3;
+  if (mood === 'grumpy' && !glad) { c.beginPath(); c.moveTo(-20, -13); c.lineTo(-5, -8); c.moveTo(20, -13); c.lineTo(5, -8); c.stroke(); }
+  c.lineWidth = 2; c.beginPath(); if (glad) { c.fillStyle = '#6b1e3c'; c.moveTo(-7, 10); c.quadraticCurveTo(0, 12, 7, 10); c.quadraticCurveTo(6, 19, 0, 19); c.quadraticCurveTo(-6, 19, -7, 10); c.fill(); } else if (mood === 'tired') { c.ellipse(0, 13, 3.4, 3, 0, 0, TAU); c.stroke(); } else { c.moveTo(-7, 15); c.quadraticCurveTo(0, 9, 7, 15); c.stroke(); }
+}
+export function drawNpc(c, id, x, y, t, o = {}) { stage(c, x, y, (b) => (id === 'owl' ? owl(b, t) : id === 'shade' ? shade(b, t, o) : id === 'mouse' ? mouse(b, t, o) : id === 'cloud' ? cloud(b, t, o) : hog(b, t))); }
 export const FIG = { S, BW, BH, OX, OY };

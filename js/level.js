@@ -1,6 +1,6 @@
 // Alle inhoud van het eerste gebied staat hier als data: nieuwe levels = nieuw bestand.
 export const LEVEL = {
-  width: 5800,
+  width: 7900,
   start: { x: 160, y: 430 },
   solids: [
     { x: -100, y: 430, w: 1600, h: 300 },
@@ -8,8 +8,10 @@ export const LEVEL = {
     { x: 1690, y: 430, w: 810, h: 300 },
     { x: 2900, y: 430, w: 720, h: 300 },
     { x: 3360, y: 235, w: 140, h: 195, block: 'blockC' },   // oefenmuur: alleen met de vlindersprong
-    { x: 3870, y: 430, w: 2030, h: 300 },
-    { x: 4730, y: 370, w: 120, h: 60, block: 'blockB' },
+    { x: 3870, y: 430, w: 4130, h: 300 },
+    { x: 5850, y: 130, w: 270, h: 60, hidden: true },    // dak van de rots met de grot
+    { x: 5850, y: 190, w: 60, h: 240, hidden: true },
+    { x: 6830, y: 370, w: 120, h: 60, block: 'blockB' },
   ],
   // platforms waar je van onderaf doorheen springt
   ledges: [
@@ -18,20 +20,31 @@ export const LEVEL = {
     { x: 930, y: 190, w: 150, kind: 'branch' },
     { x: 690, y: 150, w: 220, kind: 'branch' },   // geheime boomholte
     { x: 1530, y: 420, w: 130, kind: 'stone' },
-    { x: 4865, y: 300, w: 150, kind: 'branch' },
-    { x: 4680, y: 225, w: 150, kind: 'branch' },
+    { x: 6965, y: 300, w: 150, kind: 'branch' },
+    { x: 4605, y: 300, w: 150, kind: 'branch' },     // spiegels
+    { x: 4830, y: 300, w: 150, kind: 'branch' },
+    { x: 6135, y: 300, w: 150, kind: 'branch' },     // terug omhoog op de rots
+    { x: 6780, y: 225, w: 150, kind: 'branch' },
     { x: 3680, y: 424, w: 130, kind: 'stone' },     // rustpunt in de brede vijver
     { x: 1290, y: 72, w: 150, kind: 'branch' },    // pas bereikbaar met de vlindersprong
   ],
   bridge: { x: 2500, y: 430, w: 400 },
   // volgorde niet wijzigen: opgeslagen spellen bewaren het nummer. Nieuwe punten achteraan.
-  checkpoints: [160, 1360, 1800, 2430, 2960, 5250, 3560, 3920],
-  sparks: [[420,360],[825,320],[1015,300],[1175,220],[1010,140],[1615,350],[1900,380],[2440,370],[2700,350],[3040,380],[4935,255],[5730,370],[3430,178],[3745,270],[1320,28],[1370,28]],
+  checkpoints: [160, 1360, 1800, 2430, 2960, 7130, 3560, 3920, 4510, 5130, 6330],
+  sparks: [[420,360],[825,320],[1015,300],[1175,220],[1010,140],[1615,350],[1900,380],[2440,370],[2700,350],[3040,380],[7035,255],[7830,370],[3430,178],[3745,270],[1320,28],[1370,28],[4680,190],[5985,90],[5960,390]],
   crown: { x: 750, y: 120 },
-  seed: { x: 4760, y: 190 },
-  tree: { x: 5460, y: 430 },
+  seed: { x: 6860, y: 190 },
+  tree: { x: 7560, y: 430 },
   windflower: { x: 3160, y: 430 },
   shade: { x: 4180, from: 4000, to: 4400 },
+  // lichtpuzzel: tik een spiegel om, stuur de straal naar de bloemknop
+  light: { from: [4530, 388], flower: [4905, 430], gate: 5030,
+    mirrors: [{ x: 4680, y: 388, feet: 430 }, { x: 4680, y: 262, feet: 300 }, { x: 4905, y: 262, feet: 300 }], start: [1, 1, 0], goal: [0, 0, 1] },   // 0 = '/', 1 = '\\'
+  // waterrad: rol de eikel in de kuil, dan kantelt de goot en draait het rad de lift omhoog
+  mill: { acorn: 5290, from: 5215, bowl: 5520, gutter: [5560, 150], wheel: [5662, 338], lift: { x: 5730, w: 115, low: 424, high: 128 } },
+  cave: { x: 5985, y: 430 },
+  plush: { x: 1410, y: 40 },
+  cloud: { from: 7180, to: 7820, up: 105 },
   sign: { x: 2040, y: 430 },
   mushrooms: [
     { x: 2160, y: 430, symbol: 'star',  color: '#f2b63c', note: 523 },
@@ -42,6 +55,7 @@ export const LEVEL = {
   npcs: [
     { id: 'owl', name: 'Oma Uil', x: 520, y: 430 },
     { id: 'hog', name: 'Stekel', x: 1860, y: 430 },
+    { id: 'mouse', name: 'Moe Muis', x: 2412, y: 430 },
   ],
   houses: [1790, 1970, 2420],
 };
@@ -64,5 +78,11 @@ export const TALK = {
     ['Spring, en spring dan nog een keer in de lucht!', '⤒ ⤒'],
   ],
   shade: [['Hihihi! Dat kietelt! Nu zijn we vriendjes.', '😄 💛']],
+  mouse: [['Mijn kleintje is haar knuffel kwijt. Hij hangt vast op een hoge tak.', '🧸 ⬆️ 🌳'], ['Met vleugels kun je erbij, vlak bij de paddenstoelen.', '🦋 🍄 ⬅️']],
+  mouseThanks: [['Haar knuffel! Wat ben je lief. Nu steken we de lampjes aan!', '🧸 💛 🏮']],
+  mouseDone: [['Kijk eens hoe mooi ons dorp nu is!', '🏮 🍄 🏮']],
+  cloudStart: [['Brom! Niemand wil met mij spelen. Dan blijft alles maar grijs!', '☁️ 😠'], ['Kijk naar de schaduw op de grond. Stap opzij!', '⚫ ➡️']],
+  cloudEnd: [['Hihi! Jij speelt met mij! Ik voel me al veel lichter.', '☁️ 😄'], ['Maak de Hartboom maar wakker. Ik help mee!', '🌱 ➜ 🌳']],
+  cloudDone: [['Zullen we nog eens spelen?', '☁️ 💛']],
   treeSleep: [['De Hartboom slaapt nog. Hij heeft een lichtzaadje nodig.', '🌱 ❓']],
 };

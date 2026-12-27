@@ -2,7 +2,7 @@ import * as store from './save.js';
 import { input, pollInput, consume, clearPressed, onDevice, setupTouch } from './input.js';
 import { initAudio, unlockAudio, applyVolume, pauseAudio, setHappy, speak, hush, sfx } from './audio.js';
 import { createWorld } from './world.js';
-import { render, initRender, setSize, VIEW_H } from './render.js';
+import { render, initRender, setSize, stats, VIEW_H } from './render.js';
 import { showMenu, closeMenu, menuOpen, updateMenu, animalCard } from './ui.js';
 import { ANIMALS, drawNpc } from './characters.js';
 import { LEVEL } from './level.js';
@@ -10,11 +10,11 @@ import { LEVEL } from './level.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const settings = store.loadSettings();
-let world = null, slot = 0, viewW = 960, scale = 1, dialog = null, toastTimer = 0, last = 0, demoT = 0;
+let dialogLift = 0, world = null, slot = 0, viewW = 960, scale = 1, dialog = null, toastTimer = 0, last = 0, demoT = 0;
 initAudio(settings);
 
 // een wereld op de achtergrond van het hoofdmenu
-const demo = createWorld({ ...store.newSave('fox'), restored: true, bridge: true }, { save() {}, talk() {}, toast() {}, restored() {} });
+const demo = createWorld({ ...store.newSave('fox'), restored: true, bridge: true, cloud: true, mirrors: true, mill: true }, { save() {}, talk() {}, toast() {}, restored() {} });
 setHappy(false);
 
 function resize() {
@@ -35,7 +35,11 @@ function persist(show = false) {
   if (!ok) toast('⚠️ Opslaan lukt niet op dit toestel');
   else if (show) toast('💾 Opgeslagen');
 }
+let hudKey = '', fpsAt = 0;
 function refreshHud() {
+  if (settings.fps && performance.now() - fpsAt > 500) { fpsAt = performance.now(); const i = stats(); $('fps').textContent = `${i.fps} b/s · ${i.w}×${i.h}`; }
+  const key = `${!!world}${menuOpen()}${!!dialog}${input.device}${settings.size}${settings.alpha}${settings.fps}${world?.s.sparks.length}${world?.s.seed}`;
+  if (key === hudKey) return; hudKey = key; $('fps').hidden = !settings.fps;
   const playing = !!world && !menuOpen() && !dialog;
   $('hud').hidden = !playing;
   $('touch').hidden = !(playing && input.device === 'touch');
@@ -49,6 +53,7 @@ function showLine() {
   const [text, pictos] = dialog.lines[dialog.i];
   $('line').textContent = text; $('pictos').textContent = pictos;
   $('next').textContent = input.device === 'pad' ? 'A' : input.device === 'keys' ? '⏎' : '▶';
+  dialogLift = Math.max(0, $('dialog').offsetHeight / scale + 18 - 96);
   speak(text, dialog.id);
 }
 function talk(id, name, lines) {
@@ -79,7 +84,7 @@ function celebrate() {
   if (!world?.s.restored) return;
   showMenu({
     title: '🌳 Het bos leeft weer!',
-    html: `<p>Je hebt de Hartboom wakker gemaakt.</p><p>✦ ${world.s.sparks.length} van ${LEVEL.sparks.length} lichtjes ${world.s.crownFound ? '· 🌸 geheim gevonden' : '· er is nog een geheim...'}</p>`,
+    html: `<p>Je hebt de Hartboom wakker gemaakt.</p><p>✦ ${world.s.sparks.length} van ${LEVEL.sparks.length} lichtjes · 🎁 ${+world.s.crownFound + +world.s.trail} van 2 geheimen</p>`,
     items: [{ label: '▶ Verder ontdekken', go: resume }, { label: '🏠 Hoofdmenu', go: mainMenu }],
     back: resume,
   });
@@ -133,6 +138,7 @@ function pauseMenu(focus = 0) {
     { label: '🎮 Bediening', go: () => controlsMenu(() => pauseMenu()) },
   ];
   if (world.s.crownFound) items.push({ label: world.s.crownOn ? '🌸 Krans afzetten' : '🌸 Krans opzetten', go: () => { world.s.crownOn = !world.s.crownOn; persist(); pauseMenu(4); } });
+  if (world.s.trail) items.push({ label: world.s.trailOn ? '✨ Sterrenspoor uit' : '✨ Sterrenspoor aan', go: () => { world.s.trailOn = !world.s.trailOn; persist(); pauseMenu(world.s.crownFound ? 5 : 4); } });
   items.push({ label: '🏠 Hoofdmenu', go: () => mainMenu() });
   showMenu({ title: 'Pauze', items, back: resume, focus });
 }
@@ -151,6 +157,7 @@ function settingsMenu(back, focus = 0) {
     { label: `👻 Knoppen zichtbaar: ${{ 0.4: 'weinig', 0.75: 'gewoon', 1: 'veel' }[settings.alpha]}`, go: change('alpha', [0.4, 0.75, 1], 4) },
     { label: `🐢 Zuinige beelden: ${settings.lowQuality ? 'aan' : 'uit'}`, go: change('lowQuality', [false, true], 5) },
   ];
+  items.push({ label: `📊 Snelheid tonen: ${settings.fps ? 'aan' : 'uit'}`, go: change('fps', [false, true], 6) });
   if (document.documentElement.requestFullscreen) items.push({ label: '⛶ Volledig scherm', go: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}) });
   items.push({ label: '↩ Terug', go: back });
   showMenu({ title: 'Instellingen', items, back, focus });
@@ -178,27 +185,47 @@ onDevice((d) => { if (d === 'lost' && world && !menuOpen()) pauseMenu(); else if
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlockAudio);
 
 // ---------- hoofdlus ----------
+// Vaste rekenstap van 1/120 s, met een vloeiende tussenstand voor het beeld:
+// voelt op elk scherm (60, 90, 120 Hz) hetzelfde.
+const STEP = 1 / 120, before = { x: 0, y: 0, cam: 0, camY: 0 }; let acc = 0, menuTick = 0;
+function simulate(dt) {
+  acc = Math.min(0.1, acc + dt); let steps = 0;
+  while (acc >= STEP) {
+    const p = world.player; before.x = p.x; before.y = p.y; before.cam = world.cam; before.camY = world.camY;
+    if (dialog) world.idle(STEP, viewW, dialogLift); else world.update(STEP, viewW);
+    acc -= STEP; steps++; if (menuOpen() || !world) break;
+  }
+  return steps;
+}
+function drawWorld() {
+  const p = world.player, k = 1 - acc / STEP, jump = Math.abs(p.x - before.x) + Math.abs(p.y - before.y) > 30;
+  if (jump) return render(world, viewW, settings);
+  const now = [p.x, p.y, world.cam, world.camY];
+  p.x -= (p.x - before.x) * k; p.y -= (p.y - before.y) * k; world.cam -= (world.cam - before.cam) * k; world.camY -= (world.camY - before.camY) * k;
+  render(world, viewW, settings);
+  [p.x, p.y, world.cam, world.camY] = now;
+}
 function frame(now) {
+  requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   pollInput();
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').hidden = true;
-  if (menuOpen()) { updateMenu(); clearPressed(); }
+  let used = true;
+  if (menuOpen()) { updateMenu(); acc = 0; }
   else if (world) {
     if (consume('pause')) pauseMenu();
-    else if (dialog) {
-      const a = consume('confirm'), b = consume('use');
-      if (a || b) advance();
-      consume('jump'); world.idle(dt, viewW, Math.max(0, $('dialog').offsetHeight / scale + 18 - 96));
-    } else for (let left = dt; left > 0.0001; left -= 1 / 60) world.update(Math.min(1 / 60, left), viewW);
+    else {
+      if (dialog) { const a = consume('confirm'), b = consume('use'); if (a || b) advance(); consume('jump'); }
+      if (world) used = simulate(dt) > 0;
+    }
   }
-  const view = world || demo;
-  if (!world) { demoT += dt; demo.t = demoT; demo.cam = LEVEL.width - viewW - 150 + Math.sin(demoT * 0.12) * 140; demo.player.x = -400; }
-  render(view, viewW, settings);
+  if (used) clearPressed(); // een knopdruk geldt voor precies één rekenstap-ronde
   refreshHud();
-  clearPressed(); // een knopdruk geldt maar voor één beeld
-  requestAnimationFrame(frame);
+  if (menuOpen() && (menuTick = (menuTick + dt * 30) % 1000) && Math.floor(menuTick) === Math.floor(menuTick - dt * 30)) { if (!world) demoT += dt; return; } // menu's: 30 beelden per seconde spaart batterij
+  if (world) return drawWorld();
+  demoT += dt; demo.t = demoT; demo.cam = LEVEL.width - viewW - 150 + Math.sin(demoT * 0.12) * 140; demo.player.x = -400;
+  render(demo, viewW, settings);
 }
-
 async function boot() {
   resize(); setupTouch();
   try { await initRender(canvas, (u) => { $('bar').style.width = `${u * 100}%`; }); }
@@ -210,8 +237,8 @@ async function boot() {
 window.__ww = { ready: false, get world() { return world; }, get dialog() { return dialog; }, store,
   view(v, animal) {
     closeMenu(); dialog = null; $('dialog').hidden = true;
-    const w = createWorld({ ...store.newSave(animal), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored, wings: !!v.wings, shadeFriend: !!v.friend }, { save() {}, talk() {}, toast() {}, restored() {} });
-    Object.assign(w.player, { x: v.x, y: v.y || 430 }); w.bridgeGrow = v.bridgeGrow ?? w.bridgeGrow; w.t = 2; if (v.y) w.cover = 0; w.follow(viewW); if (v.mode) { w.shade.mode = v.mode; w.update = () => {}; } if (v.wing) { w.player.ground = false; w.player.vy = -200; w.player.wing = 0.3; w.update = () => {}; } if (v.bloom) { w.bloom = v.bloom; if (v.bloom < 1) w.update = () => {}; }
+    const w = createWorld({ ...store.newSave(animal), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored, wings: !!v.wings, shadeFriend: !!v.friend, ...v.save }, { save() {}, talk() {}, toast() {}, restored() {} });
+    Object.assign(w.player, { x: v.x, y: v.y || 430 }); w.bridgeGrow = v.bridgeGrow ?? w.bridgeGrow; w.t = 2; if (v.y) w.cover = 0; w.follow(viewW); if (v.set) { Object.assign(w.cloud, v.set); w.update = () => {}; } if (v.freeze) { w.cave = v.cave || 0; w.update = () => {}; } if (v.mode) { w.shade.mode = v.mode; w.update = () => {}; } if (v.wing) { w.player.ground = false; w.player.vy = -200; w.player.wing = 0.3; w.update = () => {}; } if (v.bloom) { w.bloom = v.bloom; if (v.bloom < 1) w.update = () => {}; }
     world = w;
   } };
 

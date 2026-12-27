@@ -120,12 +120,40 @@ check(s.sparks.length >= before, 'niets kwijtgeraakt door botsingen');
 await p.evaluate(() => { const w = window.__ww.world; w.shade.friend = false; w.shade.tickles = 0; w.shade.laugh = 0; w.shade.mode = 'dizzy'; w.shade.time = 0; w.player.x = w.shade.x; w.player.y = 300; w.player.vy = 0; w.player.ground = false; });
 await p.waitForTimeout(450); check((await sh()).tickles >= 1, 'op het bolletje springen kietelt ook');
 await p.evaluate(() => { window.__ww.world.shade.friend = true; });
+// lichtpuzzel
+await walk(4560); await walk(5100); s = await st(p); check(s.x < 5030, `bloemenpoort houdt tegen (x=${Math.round(s.x)})`);
+await walk(4680); await key('KeyE'); 
+const onLedge = async (from, dir, want) => { for (let i = 0; i < 4 && (await st(p)).y !== 300; i++) { await walk(from); await hop(dir, 300); } await walk(want); return (await st(p)).y === 300; };
+check(await onLedge(4580, 'ArrowRight', 4680), 'op de tak bij spiegel 2'); await key('KeyE');
+await p.keyboard.down('ArrowRight'); await p.waitForTimeout(120); await hop('ArrowRight', 420); await p.keyboard.up('ArrowRight'); if ((await st(p)).y !== 300) await onLedge(4800, 'ArrowRight', 4905); await walk(4905); await key('KeyE');
+s = await st(p); check(s.mirrors, 'licht bereikt de bloem en de poort gaat open'); await p.waitForTimeout(400);
+await walk(4985); await p.waitForTimeout(500); await walk(5200); s = await st(p); check(s.x > 5150, 'door de poort');
+// eikel, waterrad en lift
+await walk(5440); await p.waitForTimeout(300); for (let i = 0; i < 5 && !(await st(p)).mill; i++) await walk((await st(p)).x + 50);
+s = await st(p); check(s.mill, `eikel in de kuil, het rad draait (x=${Math.round(s.x)})`);
+if (s.x < 5560) await walk(5620, [s.x]); await walk(5787); let top = 999;
+for (let i = 0; i < 260 && top > 135; i++) { await p.waitForTimeout(60); top = Math.min(top, (await st(p)).y); }
+check(top <= 135, `lift brengt je omhoog (y=${Math.round(top)})`);
+await walk(6000); s = await st(p); check(s.y === 130, 'boven op de rots');
+await walk(6330); await p.waitForTimeout(500); await walk(5990); s = await st(p); check(s.trail && s.trailOn, 'geheime grot met sterrenspoor');
 // zaadje
-await walk(4700, [4670]);
-await walk(4800); await walk(4840);
+await walk(6800, [6770]);
+await walk(6900); await walk(6940);
 await hop('ArrowRight', 300); s = await st(p); check(s.y === 300, `eerste tak (y=${s.y})`);
 await hop('ArrowLeft', 520); s = await st(p); check(s.seed, `lichtzaadje gepakt (x=${Math.round(s.x)} y=${s.y})`);
-await walk(5450);
+// finale
+await walk(7260); await p.waitForTimeout(200); check((await st(p)).dialog, 'de Mopperwolk stelt zich voor'); await closeDialog();
+const cl = () => p.evaluate(() => { const c = window.__ww.world.cloud; return { x: c.x, mode: c.mode, hits: c.hits, time: c.time, aim: c.aim, bumps: c.bumps }; });
+let cm = new Set(), kept = (await st(p)).sparks.length;
+for (let i = 0; i < 700 && !(await st(p)).cloud; i++) {
+  const c = await cl(), me = await st(p); cm.add(c.mode);
+  if (c.mode === 'aim' && c.aim && c.time < 0.3) { const near = c.aim.reduce((a, b) => (Math.abs(b - me.x) < Math.abs(a - me.x) ? b : a)); if (Math.abs(near - me.x) < 60) await walk(near + (me.x > 7500 ? -62 : 62)); }
+  if (c.mode === 'tired' && c.time > 0.8) { if (Math.abs(me.x - c.x) > 80) await walk(c.x + (me.x > c.x ? 60 : -60)); await key('KeyE'); }
+  await p.waitForTimeout(50);
+}
+s = await st(p); const ce = await cl(); check(s.cloud, `Mopperwolk is blij na ${ce.hits}x, ${ce.bumps} botsingen (${[...cm].join(', ')})`); check(s.sparks.length >= kept && s.seed, 'niets kwijtgeraakt in de finale');
+await closeDialog();
+await walk(7550);
 await key('KeyE'); check((await st(p)).restored, 'Hartboom hersteld');
 await p.waitForTimeout(4800); await shot('6-hersteld');
 await p.waitForTimeout(900); check(await p.locator('#menu').isVisible(), 'eindscherm verschijnt');
@@ -138,11 +166,16 @@ for (const wings of [false, true]) {
   await p.waitForTimeout(150); await dbl('ArrowRight', 330); s = await st(p);
   check(wings ? s.y === 72 : s.y !== 72, `hoge tak ${wings ? 'met' : 'zonder'} vleugels (x=${Math.round(s.x)} y=${s.y})`);
 }
+// dorpsverzoek: knuffel terugbrengen
+await p.evaluate(() => { window.__ww.world.s.plush = 0; });
+await p.evaluate(() => { const w = window.__ww.world; w.player.x = 2412; w.player.y = 430; w.player.vx = 0; w.player.on = null; }); await p.waitForTimeout(200); await key('KeyE'); check((await st(p)).dialog, 'Moe Muis vraagt hulp'); await closeDialog();
+await p.evaluate(() => { const w = window.__ww.world; w.player.x = 1400; w.player.y = 72; w.player.on = null; }); await p.waitForTimeout(250); check((await st(p)).plush === 1, 'knuffel gevonden op de hoge tak');
+await p.evaluate(() => { const w = window.__ww.world; w.player.x = 2412; w.player.y = 430; w.player.on = null; }); await p.waitForTimeout(200); await key('KeyE'); await closeDialog(); check((await st(p)).plush === 2, 'knuffel teruggebracht, lampjes aan');
 // opgeslagen spellen van de vorige versie
-const oud = await p.evaluate(async () => { const m = await import('./js/save.js'); const put = (o) => { localStorage.setItem('ww.slot.2', JSON.stringify({ version: 1, animal: 'fox', sparks: [0, 11], ...o })); return m.load(2); }; const a = put({ checkpoint: 5 }), b = put({ checkpoint: 2 }); m.erase(2); return a.wings === true && b.wings === false && a.sparks.length === 2; });
+const oud = await p.evaluate(async () => { const m = await import('./js/save.js'); const put = (o) => { localStorage.setItem('ww.slot.2', JSON.stringify({ version: 1, animal: 'fox', sparks: [0, 11], ...o })); return m.load(2); }; const a = put({ checkpoint: 5 }), b = put({ checkpoint: 2 }); m.erase(2); const c = m.load(2) || null; void c; return a.mirrors && a.mill && !b.mirrors && a.wings === true && b.wings === false && a.sparks.length === 2; });
 check(oud, 'oude opgeslagen spellen worden goed omgezet');
 // stemmen: hoorbaar, zacht genoeg en geen vervorming
-const stem = await p.evaluate(async () => { const { babble } = await import('./js/audio.js'); const o = {}; for (const id of ['owl', 'hog', 'shade']) { const ac = new OfflineAudioContext(1, 44100 * 6, 44100), end = babble(ac, ac.destination, 'De brug is weg... De toverpaddenstoelen kunnen hem laten groeien.', id, 0.05), d = (await ac.startRendering()).getChannelData(0); let pk = 0, e = 0; for (const v of d) { pk = Math.max(pk, Math.abs(v)); e += v * v; } o[id] = { sec: +end.toFixed(1), piek: +pk.toFixed(2), rms: +Math.sqrt(e / (end * 44100)).toFixed(3) }; } return o; });
+const stem = await p.evaluate(async () => { const { babble } = await import('./js/audio.js'); const o = {}; for (const id of ['owl', 'hog', 'shade', 'mouse', 'cloud']) { const ac = new OfflineAudioContext(1, 44100 * 6, 44100), end = babble(ac, ac.destination, 'De brug is weg... De toverpaddenstoelen kunnen hem laten groeien.', id, 0.05), d = (await ac.startRendering()).getChannelData(0); let pk = 0, e = 0; for (const v of d) { pk = Math.max(pk, Math.abs(v)); e += v * v; } o[id] = { sec: +end.toFixed(1), piek: +pk.toFixed(2), rms: +Math.sqrt(e / (end * 44100)).toFixed(3) }; } return o; });
 check(Object.values(stem).every((v) => v.piek < 1 && v.piek > 0.1 && v.rms > 0.03), `stemmen ${JSON.stringify(stem)}`);
 const stepOk = await p.evaluate(async () => {
   const { footAt } = await import('./js/characters.js');
