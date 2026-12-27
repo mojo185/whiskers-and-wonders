@@ -9,8 +9,8 @@ export const menuOpen = () => !menu.hidden;
 export function closeMenu() { menu.hidden = true; panel.innerHTML = ''; onBack = null; }
 
 // items: {label, go, html?, cls?}
-export function showMenu({ title, html = '', items, row = false, back = null, focus = 0 }) {
-  onBack = back;
+export function showMenu({ title, html = '', items, row = false, back = null, focus = 0, home = false }) {
+  onBack = back; menu.classList.toggle('home', home);
   panel.innerHTML = (title ? `<h1>${title}</h1>` : '') + html;
   const box = document.createElement('div');
   box.className = row ? 'row' : 'col';
@@ -25,7 +25,7 @@ export function showMenu({ title, html = '', items, row = false, back = null, fo
   menu.hidden = false;
   panel.querySelectorAll('canvas[data-animal]').forEach((cv) => {
     const c = cv.getContext('2d'); c.scale(cv.width / 100, cv.height / 100);
-    drawAnimal(c, cv.dataset.animal, 50, 90, 1, { crown: cv.dataset.crown === '1' });
+    drawAnimal(c, cv.dataset.animal, 53, 94, 1, { crown: cv.dataset.crown === '1' });
   });
   const buttons = panel.querySelectorAll('button');
   buttons[Math.min(focus, buttons.length - 1)]?.focus({ preventScroll: true });

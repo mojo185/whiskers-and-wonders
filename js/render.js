@@ -1,163 +1,133 @@
-// Tekent de wereld. 'bloom' (0..1) bepaalt hoeveel kleur is teruggekeerd.
+// Bouwt elk beeld op uit lagen: lucht, bergen, bossen, wereld, water, voorgrond en licht.
 import { LEVEL } from './level.js';
-import { drawAnimal } from './characters.js';
+import { drawAnimal, drawNpc, FIG } from './characters.js';
+import { createGL } from './gl.js';
+import { loadArt, glyphSprite } from './art.js';
 
 export const VIEW_H = 540;
-let bloom = 0, bx = null;
-const cache = new Map();
-// kleur mengen met grijs (werkt ook waar canvas-filters ontbreken, zoals Safari)
-function col(hex) {
-  const k = hex + Math.round(bloom * 40);
-  let v = cache.get(k);
-  if (!v) {
-    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-    const grey = r * 0.3 + g * 0.59 + b * 0.11, keep = 0.22 + 0.78 * Math.round(bloom * 40) / 40;
-    const m = (ch) => Math.round(grey + (ch - grey) * keep);
-    cache.set(k, v = `rgb(${m(r)},${m(g)},${m(b)})`);
-  }
-  return v;
-}
-const ell = (x, y, rx, ry, color, rot = 0) => { bx.fillStyle = color; bx.beginPath(); bx.ellipse(x, y, rx, ry, rot, 0, 7); bx.fill(); };
-const rect = (x, y, w, h, color, r = 0) => { bx.fillStyle = color; bx.beginPath(); r ? bx.roundRect(x, y, w, h, r) : bx.rect(x, y, w, h); bx.fill(); };
-const rnd = (i) => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
+const SUN = [0.71, 96], FIXED = new URLSearchParams(location.search).has('vast');
+const rnd = (i) => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
+const smooth = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+const rgbCache = {}; const rgb = (h) => (rgbCache[h] ||= (() => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; })());
+let G, A, canvas, figs = {}, glyphs = {}, cssW = 1, cssH = 1, dpr = 1, q = 1, slow = 0, fast = 0, prev = 0, ready = false;
 
-export function symbol(c, kind, x, y, s, color = '#fff') {
-  c.save(); c.translate(x, y); c.fillStyle = color; c.beginPath();
-  if (kind === 'star') for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? s * 0.45 : s; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-  else if (kind === 'leaf') { c.moveTo(-s, s * 0.7); c.quadraticCurveTo(-s * 0.8, -s, s, -s * 0.8); c.quadraticCurveTo(s * 0.8, s, -s, s * 0.7); }
-  else { c.moveTo(0, -s); c.bezierCurveTo(s * 0.3, -s * 0.3, s * 0.8, 0, s * 0.8, s * 0.4); c.arc(0, s * 0.4, s * 0.8, 0, Math.PI); c.bezierCurveTo(-s * 0.8, 0, -s * 0.3, -s * 0.3, 0, -s); }
-  c.fill(); c.restore();
+export async function initRender(cv, onProgress) {
+  canvas = cv; G = createGL(cv);
+  if (!G) throw new Error('webgl2');
+  A = await loadArt(G, onProgress); figs = {}; glyphs = {}; ready = true; size();
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = false; }, { once: true });
+  cv.addEventListener('webglcontextrestored', () => initRender(cv), { once: true });
 }
+export function setSize(w, h, d) { cssW = w; cssH = h; dpr = d; size(); }
+function size() { if (!G) return; const s = Math.min(dpr, 1200 / cssH, 2200 / cssW) * q, w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } G.resize(w, h); }
+// zwakker toestel: vanzelf iets minder pixels in plaats van haperen
+function adapt(now) { const d = now - prev; prev = now; if (FIXED || d > 250) return; slow = d > 24 ? slow + 1 : Math.max(0, slow - 0.4); fast = d < 18.5 ? fast + 1 : 0; if (slow > 45 && q > 0.5) { q = Math.max(0.5, q - 0.12); slow = 0; size(); } else if (fast > 1500 && q < 1) { q = Math.min(1, q + 0.08); fast = 0; size(); } }
 
-function sky(w) {
-  const g = bx.createLinearGradient(0, 0, 0, VIEW_H);
-  g.addColorStop(0, col('#5fb8e8')); g.addColorStop(1, col('#ffe7b8'));
-  rect(0, -900, w, VIEW_H + 900, g);
-  ell(w * 0.78, 90, 46, 46, col('#fff0a0'));
+// s: sprite, o: { w,h schaal, rot, flip, sway, tint, a, fog, blur, solid }
+function put(s, x, y, o = {}) {
+  const { k = 1, kx = k, ky = k, rot = 0, flip = 1, sway = 0, tint, a = 1, fog = 0, blur = 0, solid = 1 } = o;
+  const l = -s.ax * kx, t = -s.ay * ky, r = l + s.w * kx, b = t + s.h * ky, cs = Math.cos(rot), sn = Math.sin(rot);
+  const p = [[l, t, sway], [r, t, sway], [r, b, 0], [l, b, 0]], v = new Array(8);
+  for (let i = 0; i < 4; i++) { const px = p[i][0] * flip + p[i][2], py = p[i][1]; v[i * 2] = x + px * cs - py * sn; v[i * 2 + 1] = y + px * sn + py * cs; }
+  if (Math.max(v[0], v[2], v[4], v[6]) < vx0 - 4 || Math.min(v[0], v[2], v[4], v[6]) > vx1 + 4) return;
+  const c = tint || WHITE; G.quad(s.t, v, FULL, c[0], c[1], c[2], a, fog, blur, solid);
 }
-function parallax(cam, w, factor, spacing, draw) {
-  const off = cam * factor;
-  for (let i = Math.floor(off / spacing) - 1; i * spacing - off < w + spacing; i++) draw(i * spacing - off + rnd(i) * spacing * 0.5, i);
-}
-function background(cam, w, t, low) {
-  parallax(cam, w, 0.15, 260, (x, i) => ell(x, 430, 220, 150 + rnd(i + 3) * 80, col('#8fc9a8')));
-  if (!low) parallax(cam, w, 0.35, 170, (x, i) => {
-    const h = 140 + rnd(i + 9) * 100;
-    rect(x - 8, 450 - h, 16, h, col('#5d8a72'));
-    ell(x, 440 - h, 56, 66, col('#5f9e7a'));
-  });
-  parallax(cam, w, 0.62, 230, (x, i) => {
-    const h = 110 + rnd(i + 21) * 90, sway = Math.sin(t * 0.8 + i) * 3;
-    rect(x - 12, 460 - h, 24, h, col('#7a5238'), 8);
-    for (const [dx, dy, r] of [[-34, 10, 38], [34, 6, 40], [0, -24, 50]]) ell(x + dx + sway, 460 - h + dy, r, r * 0.85, col('#3f8f5a'));
-    if (bloom > 0.5) for (let k = 0; k < 6; k++) ell(x + sway + (rnd(i * 9 + k) - 0.5) * 100, 460 - h + (rnd(i * 7 + k) - 0.6) * 60, 4, 4, col(k % 2 ? '#ff9ac0' : '#fff2a8'));
-  });
-}
-function ground(s) {
-  rect(s.x, s.y, s.w, s.h, col('#8a5a3b'), 14);
-  rect(s.x, s.y, s.w, 18, col('#4fae4f'), 9);
-  for (let x = s.x + 12, i = 0; x < s.x + s.w - 8; x += 38, i++) {
-    ell(x, s.y + 40 + rnd(x) * 60, 5, 3, col('#74472e'));
-    bx.strokeStyle = col('#3d9440'); bx.lineWidth = 3; bx.beginPath(); bx.moveTo(x, s.y + 2); bx.lineTo(x - 4, s.y - 8); bx.moveTo(x, s.y + 2); bx.lineTo(x + 4, s.y - 10); bx.stroke();
-    if (bloom > rnd(i + s.x) * 0.9 + 0.08) { ell(x + 14, s.y - 8, 5, 5, col(['#ff7aa8', '#ffd23c', '#b98cff'][i % 3])); ell(x + 14, s.y - 8, 2, 2, '#fff'); }
-  }
-}
-function ledge(p) {
-  if (p.kind === 'shroom') { rect(p.x + p.w / 2 - 14, p.y + 10, 28, 430 - p.y - 10, col('#efe0c8'), 10); rect(p.x, p.y, p.w, 24, col('#d9564a'), 12); for (let i = 1; i < 4; i++) ell(p.x + p.w * i / 4, p.y + 11, 7, 5, '#fff6ea'); }
-  else if (p.kind === 'stone') { rect(p.x, p.y, p.w, 45, col('#9aa3a8'), 16); rect(p.x + 8, p.y, p.w - 16, 7, col('#6fb35a'), 4); }
-  else { rect(p.x, p.y, p.w, 16, col('#8b5a34'), 8); for (let x = p.x + 16; x < p.x + p.w; x += 34) ell(x, p.y + 18, 15, 8, col('#4a9e55'), 0.4); }
-}
-function water(x, w, t) {
-  rect(x, 466, w, 140, col('#3d9bd1'));
-  for (let i = x + 20; i < x + w - 20; i += 46) ell(i + Math.sin(t * 2 + i) * 8, 472, 14, 3, col('#bfe8ff'));
-}
-function house(x) {
-  rect(x - 45, 360, 90, 70, col('#f0d9ae'), 8);
-  bx.fillStyle = col('#c85a4a'); bx.beginPath(); bx.moveTo(x - 62, 366); bx.lineTo(x, 300); bx.lineTo(x + 62, 366); bx.fill();
-  rect(x - 14, 388, 28, 42, col('#8b5a34'), 12);
-  ell(x + 29, 388, 10, 10, col(bloom > 0.5 ? '#ffe27a' : '#8796a0'));
-}
-export function drawNpc(c, id, x, y, t) {
-  const prev = bx; bx = c;
-  const b = Math.sin(t * 2 + x) * 1.5;
-  if (id === 'owl') {
-    rect(x - 22, y - 26, 44, 26, '#8b5a34', 8);
-    ell(x, y - 52 + b, 24, 30, '#9b6b47'); ell(x, y - 44 + b, 15, 19, '#e9cfa8');
-    for (const d of [-10, 10]) { ell(x + d, y - 66 + b, 11, 11, '#fff'); ell(x + d, y - 66 + b, 4.5, (t % 4) < 0.15 ? 1 : 4.5, '#22160f'); }
-    bx.fillStyle = '#f0a020'; bx.beginPath(); bx.moveTo(x - 5, y - 58 + b); bx.lineTo(x + 5, y - 58 + b); bx.lineTo(x, y - 49 + b); bx.fill();
-  } else {
-    for (let i = 0; i < 11; i++) { const a = Math.PI * (0.95 + i * 0.11); ell(x + Math.cos(a) * 22, y - 22 + Math.sin(a) * 22 + b, 11, 4, '#6b4a34', a); }
-    ell(x, y - 21 + b, 24, 20, '#8a6248'); ell(x - 10, y - 18 + b, 16, 15, '#ecd0ac');
-    ell(x - 16, y - 24 + b, 3, 4, '#22160f'); ell(x - 26, y - 16 + b, 4, 4, '#22160f');
-    for (const d of [-12, 10]) ell(x + d, y - 3, 7, 4, '#5a3a28');
-  }
-  bx = prev;
-}
-function heartTree(x, y, t) {
-  const grow = bloom;
-  rect(x - 38, y - 210, 76, 210, col('#8b5a34'), 26);
-  bx.strokeStyle = col('#8b5a34'); bx.lineWidth = 22; bx.lineCap = 'round';
-  for (const [dx, dy] of [[-110, -250], [105, -265], [0, -310]]) { bx.beginPath(); bx.moveTo(x, y - 180); bx.quadraticCurveTo(x + dx * 0.4, y + dy + 40, x + dx, y + dy); bx.stroke(); }
-  if (grow > 0.02) for (const [dx, dy, r] of [[-115, -260, 70], [110, -275, 75], [0, -325, 95], [-55, -290, 70], [60, -305, 70]]) ell(x + dx, y + dy + Math.sin(t + dx) * 3, r * grow, r * 0.8 * grow, col('#4fb45c'));
-  if (grow > 0.6) for (let i = 0; i < 30; i++) ell(x + (rnd(i) - 0.5) * 300, y - 290 + (rnd(i + 50) - 0.5) * 120, 7, 7, col(i % 3 ? '#ff8fb8' : '#fff2a8'));
-  // hart en gezicht
-  bx.fillStyle = col(grow > 0.3 ? '#ff5d7d' : '#6d5a50');
-  bx.beginPath(); bx.moveTo(x, y - 70); bx.bezierCurveTo(x - 45, y - 105, x - 15, y - 140, x, y - 112); bx.bezierCurveTo(x + 15, y - 140, x + 45, y - 105, x, y - 70); bx.fill();
-  bx.strokeStyle = '#3b2418'; bx.lineWidth = 4;
-  for (const d of [-16, 16]) { bx.beginPath(); grow > 0.3 ? bx.arc(x + d, y - 158, 7, 0, 7) : bx.arc(x + d, y - 162, 8, 0.2, Math.PI - 0.2); bx.stroke(); }
-}
-function sparkShape(x, y, t, size = 9, color = '#ffe27a') {
-  ell(x, y, size * 1.9, size * 1.9, 'rgba(255,240,160,.28)');
-  symbol(bx, 'star', x, y, size + Math.sin(t * 4 + x) * 1.2, color);
-}
+const WHITE = [1, 1, 1], FULL = [0, 0, 1, 1]; let vx0 = 0, vx1 = 0;
+const light = (x, y, r, c, a = 1, solid = 0) => put(A.glow, x, y, { k: r / 64, tint: c, a, solid });
+function strip(s, off, x0, x1, y, o = {}) { const k = o.k || 1, w = s.w * k, u0 = (x0 + off) / w, t = y - s.ay * k; G.quad(s.t, [x0, t, x1, t, x1, t + s.h * k, x0, t + s.h * k], [u0, 0, u0 + (x1 - x0) / w, 1], ...(o.tint || WHITE), o.a ?? 1, o.fog || 0, o.blur || 0, 1); }
+function each(cam, w, f, gap, fn) { const off = cam * f; for (let i = Math.floor((off - 300) / gap); i * gap - off < w + 300; i++) fn(i * gap - off + (rnd(i) - 0.5) * gap * 0.5, i); }
+function figure(id, x, y, paint, k = 1.14) { let f = figs[id]; if (!f) { const cv = document.createElement('canvas'); cv.width = FIG.BW; cv.height = FIG.BH; f = figs[id] = { cv, c: cv.getContext('2d'), t: null, w: FIG.BW / FIG.S, h: FIG.BH / FIG.S, ax: FIG.OX, ay: FIG.OY }; f.c.scale(FIG.S, FIG.S); } if (x < vx0 - 90 || x > vx1 + 90) return; // bijfiguren hoeven maar elk derde beeld opnieuw getekend te worden
+  f.n = (f.n ?? id.length) + 1; if (!f.t || id === 'hero' || f.n % 3 === 0) { f.c.clearRect(0, 0, 200, 200); paint(f.c, FIG.OX, FIG.OY); if (f.t) G.update(f.t, f.cv); else f.t = G.texture(f.cv, { mip: false }); } put(f, x, y, { k }); }
 
-export function render(c, state, w, settings) {
-  bx = c;
-  const { cam, camY, t, s, player, fx } = state;
-  bloom = state.bloom;
-  const low = settings.lowQuality;
-  sky(w); background(cam, w, t, low);
-  c.save(); c.translate(-Math.round(cam), -Math.round(camY));
-  water(1500, 190, t); water(2500, 400, t);
-  LEVEL.houses.forEach(house);
-  heartTree(LEVEL.tree.x, LEVEL.tree.y, t);
-  // boomholte van het geheim
-  rect(668, 60, 40, 370, col('#6e4a30'), 14); ell(770, 100, 120, 70, col('#3b7a4a'));
-  LEVEL.solids.forEach(ground);
-  LEVEL.ledges.forEach(ledge);
+export function render(state, w, settings) {
+  if (!ready || window.__ww.draw === false) return; adapt(performance.now());
+  const { cam, camY, t, s, player, fx, bloom } = state, low = settings.lowQuality, H = cssH / (cssW / w), top = VIEW_H - H;
+  const z = state.zoom || 1, fxp = Math.max(0, Math.min(w, player.x - cam)), fy = 450, lift = (state.lift || 0), toX = (x) => (x - fxp) * z + fxp, toY = (y) => (y - fy) * z + fy - lift, U = (x) => toX(x) / w, V = (y) => (VIEW_H - toY(y)) / H;
+  const base = [2 * z / w, -2 * z / H, 2 * (fxp - fxp * z) / w - 1, 2 * (VIEW_H - fy + fy * z + lift) / H - 1];
+  G.begin(base, [0.66, 0.89, 0.86]); vx0 = 0; vx1 = w;
+  // kleurgolf vanuit de Hartboom
+  const tr = LEVEL.tree, full = bloom >= 1 ? 1 : 0, waveW = bloom > 0 && !full ? Math.pow(bloom, 1.5) * 2300 : 0;
+  const heroR = 105 + s.sparks.length * 9 + (s.bridge ? 25 : 0) + (s.seed ? 40 : 0);
+  const alive = (x, y) => (full ? 1 : Math.max(waveW ? smooth(-40, 140, waveW - Math.hypot(x - tr.x, y - 330)) : 0, smooth(heroR + 40, heroR * 0.45, Math.hypot(x - player.x, y - player.y))));
+  const gold = [1, 0.86, 0.5], wind = (i, k = 1) => (Math.sin(t * 0.9 + i * 1.7) + Math.sin(t * 2.1 + i) * 0.35) * k;
+
+  // --- lucht en verte ---
+  const Y = (f) => -camY * f; let sk = A.sky; G.quad(sk.t, [0, top, w, top, w, VIEW_H, 0, VIEW_H], FULL, 1, 1, 1, 1, 0, 0, 1);
+  const sx = w * SUN[0], sy = SUN[1] + Y(0.03); put(A.sun, sx, sy, { k: 1.3, a: 0.62, solid: 0.4 }); put(A.sun, sx, sy, { k: 0.5, a: 0.9, solid: 0.7 });
+  for (let i = 0; i < 6; i++) { const span = w + 500, x = ((i * 330 + t * (3 + i % 3) - cam * 0.03) % span + span) % span - 250; put(A['cloud' + i % 2], x, 60 + rnd(i) * 150 + Y(0.05) + Math.min(0, top) * 0.3, { k: 0.7 + rnd(i + 5) * 0.7, a: 0.85 }); }
+  strip(A.mountains, cam * 0.06, 0, w, 470 + Y(0.08), { k: 0.95 });
+  each(cam, w, 0.1, 620, (x, i) => put(A['isle' + ((i % 2) + 2) % 2], x + 120, 175 + rnd(i + 4) * 60 + Math.sin(t * 0.45 + i) * 7 + Y(0.1), { k: 0.72 + rnd(i) * 0.25, fog: 0.26 }));
+  if (!low) each(cam - t * 10, w, 0.12, 420, (x, i) => put(A.mist, x, 400 + Y(0.12), { kx: 1.7, ky: 1.2, a: 0.6, tint: [1, 0.96, 0.86] }));
+  const T3 = ['treeB', 'treeA', 'treeB', 'treeC'];
+  each(cam, w, 0.2, 105, (x, i) => put(A[T3[((i % 4) + 4) % 4]], x, 476 + Y(0.2), { k: 0.5 + rnd(i + 2) * 0.22, fog: 0.72, blur: 0.8 }));
+  each(cam - t * 14, w, 0.24, 380, (x) => put(A.mist, x, 440 + Y(0.24), { kx: 1.6, ky: 1.5, a: 0.75, tint: [0.92, 1, 0.94] }));
+  each(cam, w, 0.36, 190, (x, i) => put(A[T3[(((i * 3) % 4) + 4) % 4]], x, 486 + Y(0.36), { k: 0.74 + rnd(i + 8) * 0.26, fog: 0.46, blur: 0.4, sway: wind(i, 3), flip: rnd(i + 1) > 0.5 ? 1 : -1 }));
+  // schuine zonnebundels tussen de bomen
+  if (!low) for (let i = 0; i < 7; i++) { const x = ((i * 190 - cam * 0.3) % (w + 300) + w + 300) % (w + 300) - 60, a = (0.1 + 0.07 * Math.sin(t * 0.5 + i * 2)) * (0.6 + bloom * 0.6); put(A.glow, x - 70, 230, { kx: 0.55 + rnd(i) * 0.5, ky: 5.4, rot: 0.42, tint: [1, 0.9, 0.62], a, solid: 0 }); }
+  each(cam - t * 20, w, 0.45, 430, (x) => put(A.mist, x, 452 + Y(0.45), { kx: 1.7, ky: 1.3, a: 0.6, tint: [0.86, 1, 0.92] }));
+  each(cam, w, 0.6, 330, (x, i) => { const g = rnd(i + 31) > 0.55; put(g ? A.giant : A[i % 2 ? 'treeA' : 'treeC'], x, 480 + Y(0.6), { k: g ? 0.86 : 0.95 + rnd(i) * 0.2, fog: 0.2, sway: g ? 0 : wind(i, 5), flip: rnd(i + 6) > 0.5 ? 1 : -1 }); });
+  each(cam, w, 0.7, 150, (x, i) => put(A[['bushA', 'bushC', 'bushB', 'bushA'][((i % 4) + 4) % 4]], x, 452 + Y(0.7), { k: 0.9 + rnd(i + 3) * 0.5, fog: 0.13, sway: wind(i, 3) }));
+  strip(A.bank, cam * 0.82, 0, w, 446 + Y(0.82), { fog: 0.05 });
+  if (!low) for (let i = 0; i < 46; i++) { const d = 0.3 + rnd(i) * 0.6, span = w + 80, x = ((rnd(i + 9) * span * 3 + Math.sin(t * 0.5 + i) * 30 - cam * d) % span + span) % span - 40, y = 190 + rnd(i + 17) * 260 + Math.sin(t * 0.8 + i * 2) * 18, p = Math.pow(Math.max(0, Math.sin(t * (0.7 + rnd(i + 2)) + i * 3)), 2); light(x, y, 5 + d * 7, i % 3 ? [1, 0.92, 0.5] : [0.55, 1, 0.9], p * 0.9, 0.35); }
+
+  // --- de wereld zelf ---
+  const wv = [base[0], base[1], base[2] - cam * base[0], base[3] - camY * base[1]]; G.setView(wv); vx0 = cam; vx1 = cam + w;
+  LEVEL.houses.forEach((x, i) => { put(A['house' + i % 3], x, 432, { k: i === 1 ? 0.86 : 1, flip: i % 2 ? -1 : 1 }); for (let j = 0; j < 4; j++) { const u = (t * 0.16 + j / 4 + i * 0.3) % 1; put(A.glow, x + 34 + Math.sin(u * 5 + i) * 9, 236 - u * 80, { k: 0.12 + u * 0.34, tint: [0.95, 0.95, 1], a: 0.3 * (1 - u), solid: 0.6 }); } G.setKeep(1); const hk = i === 1 ? 0.86 : 1, hf = i % 2 ? -1 : 1; for (const [wx, wy, r] of [[24, -52, 26], [-24, -78, 21], [9, -140, 25]]) light(x + wx * hk * hf, 432 + wy * hk, r + Math.sin(t * 3 + wx) * 1.2, [1, 0.74, 0.3], 0.8, 0.75); G.setKeep(0); });
+  G.setKeep(1); for (const x of [1430, 1760, 2215, 2470, 2935, 3640]) { put(A.lantern, x, 432, { flip: x === 2470 || x === 1430 ? 1 : -1 }); light(x + (x === 2470 || x === 1430 ? 17 : -17), 352, 58 + Math.sin(t * 7 + x) * 2.5, [1, 0.72, 0.32], 0.5, 0.25); } G.setKeep(0);
+  // Hartboom
+  const pulse = 1 + Math.max(0, Math.sin(t * (s.restored ? 2.6 : 1.3))) * 0.07;
+  if (bloom > 0) light(tr.x, 200, 330, [1, 0.62, 0.72], Math.min(1, bloom * 2) * 0.3);
+  const crownAt = [[-158, -282, 0], [160, -286, 1], [-206, -250, 2], [208, -254, 0], [-72, -330, 1], [80, -336, 0], [0, -372, 2], [-128, -246, 2], [132, -248, 1], [0, -302, 0]];
+  put(A.heartTrunk, tr.x, 432); crownAt.forEach(([dx, dy, k], i) => blossom(dx, dy, k, i));
+  function blossom(dx, dy, k, i) { const g = smooth(0.05 + i * 0.035, 0.3 + i * 0.035, bloom); if (g > 0.01) put(A['bloom' + k], tr.x + dx, tr.y + dy, { k: g * (0.98 + 0.06 * Math.sin(g * 9)) * (0.92 + (i % 3) * 0.08), sway: wind(i, 4), flip: i % 2 ? -1 : 1 }); }
+  put(A['face' + (bloom > 0.06 ? 1 : 0)], tr.x, tr.y - 186); G.setKeep(1);
+  light(tr.x, tr.y - 98, 96 * pulse, [1, 0.35, 0.45], s.restored ? 0.9 : 0.34, 0.12); put(A.heart, tr.x, tr.y - 98, { k: pulse * 0.92, tint: s.restored ? WHITE : [0.62, 0.55, 0.7] }); G.setKeep(0);
+  // boomholte
+  put(A.giant, 664, 436, { k: 0.8, kx: 0.62 }); put(A.hollow, 778, 104, { sway: wind(1, 2) }); light(770, 118, 120, gold, 0.28 * (1 - state.cover));
+  // grond
+  for (const g of LEVEL.solids) if (g.h > 100) { const a = Math.max(vx0 - 2, g.x), b = Math.min(vx1 + 2, g.x + g.w); if (b > a) strip(A.ground, 0, a, b, g.y, {}); for (const [x, f] of [[g.x, -1], [g.x + g.w, 1]]) if (x > 0 && x < LEVEL.width) put(A.cliff, x, g.y, { flip: f }); }
+  G.setKeep(0.5); put(A.blockA, 760, 376); put(A.blockB, 3330, 370);
+  for (const p of LEVEL.ledges) { const mx = p.x + p.w / 2, on = Math.abs(player.x - mx) < p.w / 2 && player.y === p.y ? 1 : 0; if (p.kind === 'shroom') put(A.shroomLedge, mx, p.y, { ky: Math.min(1, (430 - p.y + 26) / 270), kx: 1 }); else if (p.kind === 'stone') put(A.stone, mx, p.y); else put(A['branch' + p.w], p.x, p.y, { rot: on * 0.006 }); }
+  G.setKeep(0);
+  // gras en bloemen: bloemen gaan open waar kleur is
+  for (const g of LEVEL.solids) { const gap = 23, big = g.h > 100; for (let i = Math.max(1, Math.floor((vx0 - g.x) / gap) - 1); i * gap < g.w - 14 && g.x + i * gap < vx1 + 30; i++) { const n = i + g.x, x = g.x + i * gap + rnd(n) * 14, push = Math.max(0, 1 - Math.abs(x - player.x) / 34) * (Math.abs(player.y - g.y) < 20 ? 1 : 0) * Math.sign(x - player.x || 1) * 12, r = rnd(n + 40);
+    if (r < 0.42) put(A.grass, x, g.y + 5, { k: 0.55 + rnd(n + 3) * 0.55, sway: wind(n * 0.3, 3) + push }); else if (big && r > 0.93) put(A.glowbell, x, g.y + 4, { k: 0.75 + rnd(n) * 0.3, sway: wind(n, 3) + push });
+    if (r > 0.36 && r < 0.93) { const k = alive(x, g.y) * (0.5 + rnd(n + 7) * 0.45); if (k > 0.03) put(A['flower' + Math.floor(rnd(n + 11) * 4)], x + 5, g.y + 4, { k, sway: wind(n, 2.5) + push }); } } }
   // brug
-  const br = LEVEL.bridge, grown = state.bridgeGrow;
-  for (let i = 0; i < 10; i++) if (grown > i / 10) rect(br.x + i * 40, br.y, 39, 14, col('#b8803f'), 5);
-  if (grown > 0) { c.strokeStyle = col('#3f9a4a'); c.lineWidth = 5; c.beginPath(); c.moveTo(br.x, br.y - 4); c.quadraticCurveTo(br.x + br.w * grown / 2, br.y + 46 * grown, br.x + br.w * grown, br.y + 2); c.stroke(); }
-  // bord met de volgorde
-  const sg = LEVEL.sign;
-  rect(sg.x - 5, sg.y - 70, 10, 70, col('#7a5238'));
-  rect(sg.x - 62, sg.y - 118, 124, 50, '#f3ddb0', 10);
-  LEVEL.order.forEach((k, i) => { symbol(c, k, sg.x - 38 + i * 38, sg.y - 93, 12, LEVEL.mushrooms.find((m) => m.symbol === k).color); if (i < 2) rect(sg.x - 22 + i * 38, sg.y - 94, 6, 3, '#7a5238'); });
-  // toverpaddenstoelen
-  LEVEL.mushrooms.forEach((m, i) => {
-    const lit = s.bridge || state.seq.includes(m.symbol), squash = Math.max(0, state.bounce[i]) * 8;
-    if (state.hint === m.symbol) ell(m.x, m.y - 40, 42 + Math.sin(t * 6) * 5, 42 + Math.sin(t * 6) * 5, 'rgba(255,255,200,.55)');
-    rect(m.x - 11, m.y - 30 + squash, 22, 30 - squash, '#efe0c8', 7);
-    c.fillStyle = m.color; c.beginPath(); c.ellipse(m.x, m.y - 28 + squash, 34, 32 - squash, 0, Math.PI, 0); c.fill();
-    symbol(c, m.symbol, m.x, m.y - 43 + squash, 11);
-    if (lit) { c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.ellipse(m.x, m.y - 28, 39, 37, 0, Math.PI, 0); c.stroke(); }
-  });
-  LEVEL.npcs.forEach((n) => drawNpc(c, n.id, n.x, n.y, t));
-  if (s.restored) { drawNpc(c, 'owl', LEVEL.tree.x - 130, 430, t); drawNpc(c, 'hog', LEVEL.tree.x + 110, 430 - Math.abs(Math.sin(t * 4)) * 14, t); }
-  LEVEL.sparks.forEach(([x, y], i) => { if (!s.sparks.includes(i)) sparkShape(x, y + Math.sin(t * 2 + i) * 4, t); });
-  if (!s.seed && !s.restored) { const { x, y } = LEVEL.seed; ell(x, y, 30, 30, 'rgba(190,255,170,.4)'); ell(x, y, 11, 15, '#d8ff8a'); ell(x + 7, y - 17, 10, 5, '#5bd06a', -0.6); }
-  if (!s.crownFound) { const { x, y } = LEVEL.crown; for (let i = 0; i < 5; i++) ell(x - 14 + i * 7, y + 12 - Math.sin(i / 4 * Math.PI) * 8, 6, 6, ['#ff7aa8', '#ffd23c', '#b98cff'][i % 3]); }
-  drawAnimal(c, s.animal, player.x, player.y, t, { run: player.ground ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground, vy: player.vy, face: player.face, crown: s.crownOn, squash: player.squash });
-  // bladeren die de geheime plek verbergen
-  if (state.cover > 0.02) { c.globalAlpha = state.cover; for (let i = 0; i < 26; i++) ell(690 + rnd(i) * 170, 75 + rnd(i + 30) * 85, 34, 26, col(i % 2 ? '#3f8f5a' : '#4aa066')); c.globalAlpha = 1; }
-  fx.forEach((p) => { c.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ell(p.x, p.y, p.r, p.r, p.color); });
-  c.globalAlpha = 1;
-  if (state.target) {
-    const { x, y } = state.target, by = y - 100 + Math.sin(t * 5) * 4;
-    rect(x - 22, by - 22, 44, 44, '#fff', 14);
-    c.fillStyle = '#2f6e52'; c.font = 'bold 24px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(state.glyph, x, by + 1);
-  }
-  c.restore();
+  const br = LEVEL.bridge, gr = state.bridgeGrow; G.setKeep(1); if (gr > 0) { const n = 10; for (let i = 0; i < n; i++) { const u = smooth(i / n, i / n + 0.16, gr); if (u > 0) { put(A.plank, br.x + i * 40 + 20 * (1 - u), br.y, { k: u, rot: (1 - u) * 0.8 }); if (u < 1) light(br.x + i * 40 + 20, br.y, 60, gold, 1 - u); } } for (const e of [br.x - 6, br.x + br.w * gr]) put(A.bushA, e, br.y + 8, { k: 0.24 }); for (let i = 0; i < 9; i++) if (gr > i / 9) put(A['flower' + i % 4], br.x + 22 + i * 44, br.y + 5, { k: 0.45, sway: wind(i, 1.5) }); }
+  // --- dingen die altijd kleur houden ---
+  G.setKeep(1);
+  const sg = LEVEL.sign; put(A.signpost, sg.x, sg.y + 2); LEVEL.order.forEach((k, i) => { put(A['sym_' + k], sg.x - 40 + i * 40, sg.y - 94, { k: 0.95 }); if (i < 2) put(A.glow, sg.x - 20 + i * 40, sg.y - 94, { k: 0.07, tint: [0.45, 0.25, 0.2] }); });
+  LEVEL.mushrooms.forEach((m, i) => { const lit = s.bridge || state.seq.includes(m.symbol), b = Math.max(0, state.bounce[i]), sq = Math.sin(b * 9) * b * 0.2, col = rgb(m.color), h = state.hint === m.symbol; light(m.x, m.y - 46, (lit ? 88 : 60) + (h ? 28 + Math.sin(t * 6) * 12 : Math.sin(t * 2 + i) * 4) + b * 40, col, lit || h ? 0.5 : 0.2, 0.15); put(A['note_' + m.symbol], m.x, m.y + 2, { kx: 1 + sq, ky: 1 - sq }); if (b > 0) put(A.flare, m.x, m.y - 50, { k: 1 + (1 - b) * 2, a: b, tint: col, solid: 0 }); });
+  LEVEL.npcs.forEach((n) => figure(n.id, n.x, n.y + 1, (c, x, y) => drawNpc(c, n.id, x, y, t)));
+  if (s.restored && bloom > 0.35) { figure('owl2', tr.x - 172, 431, (c, x, y) => drawNpc(c, 'owl', x, y, t)); figure('hog2', tr.x + 158, 431 - Math.abs(Math.sin(t * 4)) * 15, (c, x, y) => drawNpc(c, 'hog', x, y, t)); }
+  LEVEL.sparks.forEach(([x, y0], i) => { if (s.sparks.includes(i) || x < vx0 - 60 || x > vx1 + 60) return; const y = y0 + Math.sin(t * 2 + i) * 4; light(x, y, 46 + Math.sin(t * 3 + i) * 5, [1, 0.8, 0.34], 0.62, 0.3); put(A.flare, x, y, { k: 0.62 + 0.12 * Math.sin(t * 4 + i), rot: t * 0.5 + i, tint: [1, 0.94, 0.7], a: 0.8, solid: 0 }); put(A.spark, x, y, { kx: Math.cos(t * 1.8 + i) * 0.35 + 0.65, k: 1 }); for (let j = 0; j < 3; j++) { const a = t * 1.6 + j * 2.09 + i; light(x + Math.cos(a) * 19, y + Math.sin(a) * 8, 5, [1, 0.95, 0.7], 0.9); } });
+  if (!s.seed && !s.restored) { const { x } = LEVEL.seed, y = LEVEL.seed.y + Math.sin(t * 2) * 4; light(x, y, 100 + Math.sin(t * 3) * 10, [0.62, 1, 0.4], 0.75, 0.2); put(A.flare, x, y, { k: 1.4, rot: t * 0.3, tint: [0.85, 1, 0.6], a: 0.8, solid: 0 }); put(A.seed, x, y); }
+  if (!s.crownFound) { light(LEVEL.crown.x, LEVEL.crown.y, 60, [1, 0.6, 0.8], 0.5); put(A.crown, LEVEL.crown.x, LEVEL.crown.y + 14 + Math.sin(t * 2) * 3, { k: 0.95 }); }
+  // held
+  const hy = player.y - 34; if (!low) light(player.x, hy, 96, [1, 0.8, 0.5], 0.07);
+  G.setKeep(0); const gy = [...LEVEL.solids, ...LEVEL.ledges].filter((g) => player.x > g.x && player.x < g.x + g.w && g.y >= player.y - 2).reduce((m, g) => Math.min(m, g.y), 999); if (gy < 900) put(A.glow, player.x, gy + 3, { kx: 0.44 - Math.min(0.24, (gy - player.y) / 500), ky: 0.09, tint: [0.03, 0.03, 0.12], a: 0.62 }); G.setKeep(1);
+  if (s.seed) { const a = t * 1.5, x = player.x - player.face * 30 + Math.cos(a) * 5, y = player.y - 74 + Math.sin(a * 1.4) * 5; light(x, y, 46, [0.62, 1, 0.4], 0.7); put(A.seed, x, y, { k: 0.55 }); }
+  figure('hero', player.x, player.y + 1, (c, x, y) => drawAnimal(c, s.animal, x, y, t, { run: player.ground ? Math.min(1, Math.abs(player.vx) / 260) : 0, air: !player.ground, vy: player.vy, face: player.face, crown: s.crownOn, squash: player.squash, happy: state.cheer > 0 }));
+  G.setKeep(0);
+  if (state.cover > 0.02) for (let i = 0; i < 9; i++) put(A['cover' + i % 2], 680 + i * 24 + rnd(i) * 10, 78 + rnd(i + 30) * 62, { a: state.cover, k: 0.9 + rnd(i) * 0.3, sway: wind(i, 3), flip: i % 2 ? 1 : -1 });
+  G.setKeep(1);
+  for (const p of fx) { const a = Math.max(0, Math.min(1, p.life * 2)), c = rgb(p.color); if (p.soft) put(A.glow, p.x, p.y, { k: p.r / 30, tint: c, a: a * 0.35, solid: 0.8 }); else { light(p.x, p.y, p.r * 3.6, c, a, 0.3); put(A.flare, p.x, p.y, { k: p.r * 0.09, tint: WHITE, a: a * 0.9, solid: 0 }); } }
+  G.setKeep(0);
+  // vlinders en vallende bloesem in het levende bos
+  if (bloom > 0.3) for (let i = 0; i < 26; i++) { const x = ((rnd(i) * 900 + t * (12 + rnd(i + 3) * 18)) % 900) + cam + w / 2 - 450, y = ((rnd(i + 6) * 460 + t * (22 + rnd(i) * 20)) % 460) - 20; if (Math.abs(x - tr.x) < 900) put(A.petal, x + Math.sin(t + i) * 16, y, { rot: t * (0.8 + rnd(i)) + i, kx: Math.sin(t * 2 + i), k: 0.7, a: Math.min(1, (bloom - 0.3) * 2) }); }
+  for (let i = 0; i < 16; i++) { const bx = 260 + i * 262 + Math.sin(t * 0.4 + i * 2) * 60, by = 350 + Math.sin(t * 0.9 + i) * 34, k = alive(bx, by); if (k > 0.05) { const f = 0.25 + 0.75 * Math.abs(Math.sin(t * 9 + i)); for (const e of [-1, 1]) put(A.wing, bx, by, { kx: f * k * 0.62, k: k * 0.62, flip: e, rot: 0.25 }); } }
+
+  // --- water, daarna pas de voorgrond ---
+  const ponds = [[1500, 1690], [2500, 2900]].filter(([a, b]) => b > cam && a < cam + w), wl = 466 - camY;
+  if (ponds.length && V(wl) > 0) { G.water({ line: V(wl), bottom: Math.max(-0.02, V(546)), t, wx: cam, px: w, spans: ponds.map(([a, b]) => [U(a - 3 - cam), U(b + 3 - cam)]) }); for (const g of ponds) for (const [x, f] of [[g[0], 1], [g[1], -1]]) put(A.cliff, x, 430, { flip: f }); }
+  if (state.target) { G.setKeep(1); const { x, y } = state.target, by = y - 122 + Math.sin(t * 5) * 4; light(x, by, 48, gold, 0.4); put(A.bubble, x, by); const gs = (glyphs[state.glyph] ||= glyphSprite(G, state.glyph)); put(gs, x, by, { k: 0.8 }); G.setKeep(0); }
+
+  // --- voorgrond, onscherp ---
+  G.setView(base); vx0 = 0; vx1 = w; const dark = [0.3, 0.42, 0.55];
+  each(cam, w, 1.4, 420, (x, i) => { const k = 1.05 + rnd(i) * 0.5; put(rnd(i + 5) > 0.45 ? A.fern : A.bushB, x, 582 + Y(1.3), { k, tint: dark, blur: 2.3, sway: wind(i, 7), flip: i % 2 ? 1 : -1 }); });
+  if (!low) { each(cam, w, 1.55, 250, (x, i) => light(x, 380 + rnd(i) * 150 + Math.sin(t + i) * 20, 15 + rnd(i + 2) * 17, i % 2 ? [1, 0.85, 0.5] : [0.6, 1, 0.85], 0.13 + 0.1 * Math.sin(t * 1.3 + i), 0.2)); strip(A.canopy, cam * 1.25, 0, w, top - 6 + Math.max(-150, -Math.max(0, -camY) * 1.6), { k: 0.72, tint: [0.32, 0.46, 0.52], blur: 1.5 }); }
+
+  const hs = [U(player.x - cam), V(hy - camY)], ws = [U(tr.x - cam), V(330 - camY)], asp = w / H;
+  G.finish({ fx: !low, sun: [U(sx), V(sy)], hero: hs, wave: ws, heroR: player.x < -100 ? 0 : heroR * z / H, waveR: waveW * z / H, full, t, asp });
 }

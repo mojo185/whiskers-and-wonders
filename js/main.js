@@ -2,13 +2,13 @@ import * as store from './save.js';
 import { input, pollInput, consume, clearPressed, onDevice, setupTouch } from './input.js';
 import { initAudio, unlockAudio, applyVolume, pauseAudio, setHappy, speak, sfx } from './audio.js';
 import { createWorld } from './world.js';
-import { render, drawNpc, VIEW_H } from './render.js';
+import { render, initRender, setSize, VIEW_H } from './render.js';
 import { showMenu, closeMenu, menuOpen, updateMenu, animalCard } from './ui.js';
-import { ANIMALS } from './characters.js';
+import { ANIMALS, drawNpc } from './characters.js';
 import { LEVEL } from './level.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = $('game'), ctx = canvas.getContext('2d');
+const canvas = $('game');
 const settings = store.loadSettings();
 let world = null, slot = 0, viewW = 960, scale = 1, dialog = null, toastTimer = 0, last = 0, demoT = 0;
 initAudio(settings);
@@ -18,13 +18,11 @@ const demo = createWorld({ ...store.newSave('fox'), restored: true, bridge: true
 setHappy(false);
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, settings.lowQuality ? 1 : 2);
   const w = innerWidth, h = innerHeight;
-  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-  // minstens 800 breed tonen; op 4:3-tablets komt er wat lucht boven
+  // minstens 800 breed tonen; op 4:3-tablets is er meer lucht te zien
   scale = Math.min(h / VIEW_H, w / 800);
   viewW = w / scale;
-  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, dpr * (h - VIEW_H * scale));
+  setSize(w, h, Math.min(window.devicePixelRatio || 1, settings.lowQuality ? 1 : 2));
 }
 addEventListener('resize', resize);
 
@@ -57,7 +55,7 @@ function talk(id, name, lines) {
   dialog = { lines, i: 0 };
   $('who').textContent = name; $('dialog').hidden = false;
   const p = $('portrait').getContext('2d'); p.clearRect(0, 0, 120, 120);
-  p.save(); p.scale(1.3, 1.3); drawNpc(p, id, 48, 90, 1); p.restore();
+  p.save(); p.scale(1.32, 1.32); drawNpc(p, id, id === 'owl' ? 45 : 50, id === 'owl' ? 104 : 72, 1); p.restore();
   world.player.vx = 0; showLine();
 }
 function advance() {
@@ -100,7 +98,7 @@ function mainMenu(focus = 0) {
     { label: '⚙️ Instellingen', go: () => settingsMenu(() => mainMenu()) },
     { label: '🎮 Bediening', go: () => controlsMenu(() => mainMenu()) },
   );
-  showMenu({ title: 'Whiskers &amp; Wonders', items, focus });
+  showMenu({ title: '<span class="logo">Whiskers <i>&amp;</i> Wonders</span>', items, focus, home: true });
 }
 function play(i) { settings.last = i; store.saveSettings(settings); start(i, store.load(i)); }
 function slotMenu(mode) {
@@ -180,7 +178,7 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlockAudio);
 
 // ---------- hoofdlus ----------
 function frame(now) {
-  const dt = Math.min(0.033, (now - last) / 1000 || 0); last = now;
+  const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   pollInput();
   if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').hidden = true;
   if (menuOpen()) { updateMenu(); clearPressed(); }
@@ -189,18 +187,32 @@ function frame(now) {
     else if (dialog) {
       const a = consume('confirm'), b = consume('use');
       if (a || b) advance();
-      consume('jump'); world.t += dt;
-    } else world.update(dt, viewW);
+      consume('jump'); world.idle(dt, viewW, Math.max(0, $('dialog').offsetHeight / scale + 18 - 96));
+    } else for (let left = dt; left > 0.0001; left -= 1 / 60) world.update(Math.min(1 / 60, left), viewW);
   }
   const view = world || demo;
-  if (!world) { demoT += dt; demo.t = demoT; demo.cam = 1900 + Math.sin(demoT * 0.08) * 1500; demo.player.x = -200; }
-  render(ctx, view, viewW, settings);
+  if (!world) { demoT += dt; demo.t = demoT; demo.cam = LEVEL.width - viewW - 150 + Math.sin(demoT * 0.12) * 140; demo.player.x = -400; }
+  render(view, viewW, settings);
   refreshHud();
   clearPressed(); // een knopdruk geldt maar voor één beeld
   requestAnimationFrame(frame);
 }
 
-resize(); setupTouch(); mainMenu(); requestAnimationFrame(frame);
-window.__ww = { get world() { return world; }, get dialog() { return dialog; }, store }; // voor de automatische tests
+async function boot() {
+  resize(); setupTouch();
+  try { await initRender(canvas, (u) => { $('bar').style.width = `${u * 100}%`; }); }
+  catch (e) { console.warn('[beeld]', e); $('loadText').textContent = 'Dit toestel kan de beelden niet tonen. Werk de browser bij of probeer een ander toestel.'; return; }
+  $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 900);
+  resize(); mainMenu(); requestAnimationFrame(frame); window.__ww.ready = true;
+}
+// hulpmiddelen voor de automatische tests; 'view' zet een stilstaand beeld klaar
+window.__ww = { ready: false, get world() { return world; }, get dialog() { return dialog; }, store,
+  view(v, animal) {
+    closeMenu(); dialog = null; $('dialog').hidden = true;
+    const w = createWorld({ ...store.newSave(animal), bridge: !!v.bridge, seed: !!v.seed, restored: !!v.restored }, { save() {}, talk() {}, toast() {}, restored() {} });
+    Object.assign(w.player, { x: v.x, y: v.y || 430 }); w.bridgeGrow = v.bridgeGrow ?? w.bridgeGrow; w.t = 2; if (v.y) w.cover = 0; w.follow(viewW); if (v.bloom) { w.bloom = v.bloom; if (v.bloom < 1) w.update = () => {}; }
+    world = w;
+  } };
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[sw]', e));
+boot();

@@ -14,28 +14,33 @@ const server = http.createServer(async (q, r) => {
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 const shots = process.env.SHOTS || '/tmp/ww-shots';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 let failed = 0;
 const check = (ok, what) => { console.log(ok ? 'OK  ' : 'FOUT', what); if (!ok) failed++; };
 
 async function open(opts) {
   const ctx = await browser.newContext(opts);
+  if (!opts.mooi) await ctx.addInitScript(() => { if (!localStorage.getItem('ww.settings')) localStorage.setItem('ww.settings', JSON.stringify({ lowQuality: true })); });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(url); await page.waitForTimeout(500);
+  page.on('console', (m) => m.type() === 'error' && !/GL Driver/.test(m.text()) && errors.push(m.text()));
+  await page.goto(url); await page.waitForFunction(() => window.__ww?.ready); await page.waitForTimeout(1000);
   return page;
 }
 const st = (p) => p.evaluate(() => { const w = window.__ww.world; return w && { x: w.player.x, y: w.player.y, ground: w.player.ground, ...w.s, dialog: !!window.__ww.dialog }; });
 
 // ---- toetsenbord: van begin tot einde ----
-const p = await open({ viewport: { width: 1280, height: 720 } });
+const p = await open({ viewport: { width: 640, height: 360 } });
 await p.screenshot({ path: `${shots}/1-menu.png` });
 const key = async (k) => { await p.keyboard.press(k); await p.waitForTimeout(90); };
+// zonder videokaart is tekenen te traag voor getimede sprongen: alleen tekenen voor een schermafbeelding
+const draw = (on) => p.evaluate((v) => { window.__ww.draw = v; }, on);
+const shot = async (n) => { await draw(true); await p.waitForTimeout(500); await p.screenshot({ path: `${shots}/${n}.png` }); await draw(false); await p.waitForTimeout(100); };
+await draw(false);
 await key('Enter');                       // nieuw spel
 await key('Enter');                       // vak 1
-await p.screenshot({ path: `${shots}/2-kies.png` });
+await shot('2-kies');
 await key('ArrowRight'); await key('Enter'); // katje
 check((await st(p))?.animal === 'cat', 'nieuw spel met katje, alleen met toetsenbord');
 const closeDialog = async () => { while ((await st(p)).dialog) await key('Enter'); };
@@ -64,7 +69,7 @@ async function hop(dir, ms) {
   await p.waitForTimeout(500); await p.keyboard.up('Space'); await p.waitForTimeout(200);
 }
 await walk(500); await key('KeyE'); check((await st(p)).dialog, 'praten met Oma Uil'); 
-await p.screenshot({ path: `${shots}/3-uil.png` }); await closeDialog();
+await shot('3-uil'); await closeDialog();
 await walk(930, [690]);
 
 // geheim: paddenstoelen omhoog
@@ -73,7 +78,7 @@ let s = await st(p); check(s.y === 345, `op eerste paddenstoel (y=${s.y})`);
 await hop('ArrowRight', 420); s = await st(p); check(s.y === 265, `op tweede paddenstoel (y=${s.y})`);
 await hop('ArrowLeft', 430); s = await st(p); check(s.y === 185, `op tak (y=${s.y})`);
 await hop('ArrowLeft', 560); await walk(750); s = await st(p); check(s.crownFound, `geheim gevonden (x=${Math.round(s.x)} y=${s.y})`);
-await p.screenshot({ path: `${shots}/4-geheim.png` });
+await shot('4-geheim');
 await walk(1400);
 await walk(1780, [1488]);
 await p.waitForTimeout(700); s = await st(p); check(s.x > 1690 && s.y === 430, `vijver over via de steen (x=${Math.round(s.x)} y=${Math.round(s.y)})`);
@@ -84,11 +89,11 @@ await walk(mush.star); await key('KeyE');
 check(!(await st(p)).bridge, 'foute paddenstoel bouwt geen brug');
 for (const k of ['drop', 'star', 'leaf']) { await walk(mush[k]); await key('KeyE'); }
 check((await st(p)).bridge, 'juiste volgorde laat de brug groeien');
-await p.waitForTimeout(1600); await p.screenshot({ path: `${shots}/5-brug.png` });
+await p.waitForTimeout(1600); await shot('5-brug');
 await walk(2960);
 s = await st(p); check(s.x > 2900 && s.y === 430, 'over de brug');
 // opslaan en hervatten
-await p.reload(); await p.waitForTimeout(500); await key('Enter');
+await p.reload(); await p.waitForFunction(() => window.__ww?.ready); await p.waitForTimeout(500); await draw(false); await key('Enter');
 s = await st(p); check(s.bridge && s.crownFound && s.animal === 'cat' && s.x >= 2900, `hervat na herladen (x=${Math.round(s.x)})`);
 // zaadje
 await walk(3300, [3270]);
@@ -97,19 +102,20 @@ await hop('ArrowRight', 300); s = await st(p); check(s.y === 300, `eerste tak (y
 await hop('ArrowLeft', 520); s = await st(p); check(s.seed, `lichtzaadje gepakt (x=${Math.round(s.x)} y=${s.y})`);
 await walk(4050);
 await key('KeyE'); check((await st(p)).restored, 'Hartboom hersteld');
-await p.waitForTimeout(4800); await p.screenshot({ path: `${shots}/6-hersteld.png` });
+await p.waitForTimeout(4800); await shot('6-hersteld');
 await p.waitForTimeout(900); check(await p.locator('#menu').isVisible(), 'eindscherm verschijnt');
-await p.screenshot({ path: `${shots}/7-einde.png` });
+await shot('7-einde');
 
 // ---- controller (nagebootst) ----
 const g = await (async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
   await ctx.addInitScript(() => {
+    localStorage.setItem('ww.settings', JSON.stringify({ lowQuality: true }));
     window.__pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
     navigator.getGamepads = () => [window.__pad];
   });
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(url); await page.waitForTimeout(500); return page;
+  await page.goto(url); await page.waitForFunction(() => window.__ww?.ready); await page.waitForTimeout(1000); return page;
 })();
 const btn = async (i) => { await g.evaluate((i) => { window.__pad.buttons[i] = { pressed: true }; }, i); await g.waitForTimeout(100); await g.evaluate((i) => { window.__pad.buttons[i] = { pressed: false }; }, i); await g.waitForTimeout(100); };
 await btn(0); await btn(0); await btn(0);
@@ -151,7 +157,7 @@ await tab.screenshot({ path: `${shots}/10-tablet.png` });
 // ---- offline ----
 const off = await open({ viewport: { width: 1280, height: 720 } });
 await off.evaluate(() => navigator.serviceWorker.ready); await off.waitForTimeout(800);
-await off.context().setOffline(true); await off.reload(); await off.waitForTimeout(800);
+await off.context().setOffline(true); await off.reload(); await off.waitForFunction(() => window.__ww?.ready); await off.waitForTimeout(800);
 check(await off.getByText('Nieuw spel').isVisible(), 'werkt zonder internet');
 
 check(errors.length === 0, `geen fouten in de console ${errors.join(' | ')}`);

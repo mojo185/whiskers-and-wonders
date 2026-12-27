@@ -8,7 +8,7 @@ const SPEED = 270, GRAVITY = 1700, JUMP = 660, COYOTE = 0.12, BUFFER = 0.13, HAL
 export function createWorld(save, hooks) {
   const state = {
     s: save, t: 0, cam: 0, camY: 0, bloom: save.restored ? 1 : 0, bridgeGrow: save.bridge ? 1 : 0, cover: 1,
-    seq: [], bounce: [0, 0, 0], hint: null, mistakes: 0, puzzleTime: 0, fx: [], target: null, glyph: '',
+    seq: [], bounce: [0, 0, 0], hint: null, mistakes: 0, puzzleTime: 0, fx: [], target: null, glyph: '', zoom: 1, lift: 0, cheer: 0, step: 0,
     player: { x: LEVEL.checkpoints[save.checkpoint] ?? LEVEL.start.x, y: 430, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, squash: 0 },
   };
   setHappy(save.restored);
@@ -17,6 +17,9 @@ export function createWorld(save, hooks) {
 
   function burst(x, y, color, n = 10) {
     for (let i = 0; i < n; i++) state.fx.push({ x, y, vx: (Math.random() - 0.5) * 180, vy: -Math.random() * 180, r: 3 + Math.random() * 3, life: 0.6 + Math.random() * 0.6, color });
+  }
+  function dust(n, spread = 40) {
+    for (let i = 0; i < n; i++) state.fx.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y - 3, vx: (Math.random() - 0.5) * spread * 2, vy: -Math.random() * 34, r: 6 + Math.random() * 7, life: 0.45, color: '#ffeccc', soft: true });
   }
   function solids() {
     return save.bridge && state.bridgeGrow >= 1 ? [...LEVEL.solids, { ...LEVEL.bridge, h: 14 }] : LEVEL.solids;
@@ -29,7 +32,7 @@ export function createWorld(save, hooks) {
     if (input.x) p.face = Math.sign(input.x);
     p.coyote = p.ground ? COYOTE : p.coyote - dt;
     p.buffer = consume('jump') ? BUFFER : p.buffer - dt;
-    if (p.buffer > 0 && p.coyote > 0) { p.vy = -JUMP; p.buffer = 0; p.coyote = 0; p.ground = false; sfx('jump'); }
+    if (p.buffer > 0 && p.coyote > 0) { p.vy = -JUMP; p.buffer = 0; p.coyote = 0; p.ground = false; dust(4); sfx('jump'); }
     // los laten = lagere sprong
     const g = p.vy < 0 && !input.jumpHeld ? GRAVITY * 1.8 : GRAVITY;
     p.vy = Math.min(900, p.vy + g * dt);
@@ -43,7 +46,7 @@ export function createWorld(save, hooks) {
     if (p.vy >= 0) for (const s of [...all, ...LEVEL.ledges]) {
       if (p.x + HALF > s.x && p.x - HALF < s.x + s.w && before <= s.y + 8 && p.y >= s.y) { p.y = s.y; p.vy = 0; p.ground = true; }
     }
-    if (p.ground && wasAir && fall > 250) { p.squash = 0.18; sfx('land'); }
+    if (p.ground && wasAir && fall > 250) { p.squash = 0.18; dust(7, 60); sfx('land'); }
     p.squash = Math.max(0, p.squash - dt);
     if (p.y > 540) { // in het water: meteen terug, niets kwijt
       sfx('splash'); burst(p.x, 465, '#bfe8ff', 16);
@@ -73,13 +76,13 @@ export function createWorld(save, hooks) {
     }
     state.seq.push(m.symbol);
     if (state.seq.length === LEVEL.order.length) {
-      save.bridge = true; state.hint = null; persist(); sfx('good'); hooks.toast('🌉 De brug groeit!');
+      save.bridge = true; state.hint = null; persist(); sfx('good'); state.cheer = 1.3; hooks.toast('🌉 De brug groeit!');
     }
   }
   function useTree() {
     if (save.restored) return;
     if (!save.seed) return hooks.talk('owl', 'Oma Uil', TALK.treeSleep);
-    save.restored = true; save.seed = false; persist(); setHappy(true); sfx('win');
+    save.restored = true; save.seed = false; persist(); setHappy(true); sfx('win'); state.cheer = 5;
     burst(LEVEL.tree.x, 300, '#fff2a8', 60); hooks.restored();
   }
   function findTarget() {
@@ -92,21 +95,23 @@ export function createWorld(save, hooks) {
   }
 
   function collect() {
-    const near = (x, y) => Math.abs(x - p.x) < 42 && Math.abs(y - (p.y - 28)) < 50;
+    const near = (x, y) => Math.abs(x - p.x) < 50 && Math.abs(y - (p.y - 28)) < 50;
     LEVEL.sparks.forEach(([x, y], i) => {
       if (!save.sparks.includes(i) && near(x, y)) { save.sparks.push(i); sfx('spark'); burst(x, y, '#ffe27a'); persist(); }
     });
     if (!save.seed && !save.restored && near(LEVEL.seed.x, LEVEL.seed.y)) {
-      save.seed = true; persist(); sfx('good'); burst(LEVEL.seed.x, LEVEL.seed.y, '#d8ff8a', 24); hooks.toast('🌱 Het lichtzaadje! Breng het naar de Hartboom ➜');
+      save.seed = true; persist(); sfx('good'); state.cheer = 1.3; burst(LEVEL.seed.x, LEVEL.seed.y, '#d8ff8a', 24); hooks.toast('🌱 Het lichtzaadje! Breng het naar de Hartboom ➜');
     }
     if (!save.crownFound && near(LEVEL.crown.x, LEVEL.crown.y)) {
-      save.crownFound = save.crownOn = true; persist(); sfx('good'); burst(p.x, p.y - 60, '#ff7aa8', 24); hooks.toast('🌸 Geheim gevonden: een bloemenkrans!');
+      save.crownFound = save.crownOn = true; persist(); sfx('good'); state.cheer = 1.3; burst(p.x, p.y - 60, '#ff7aa8', 24); hooks.toast('🌸 Geheim gevonden: een bloemenkrans!');
     }
   }
 
   state.update = (dt, viewW) => {
     state.t += dt;
     move(dt); collect();
+    state.cheer = Math.max(0, state.cheer - dt); state.zoom += (1 - state.zoom) * Math.min(1, dt * 4); state.lift += (0 - state.lift) * Math.min(1, dt * 4);
+    if (p.ground && Math.abs(p.vx) > 180 && (state.step += dt) > 0.13) { state.step = 0; dust(1, 20); }
     state.target = findTarget();
     state.glyph = state.target?.glyph || '';
     if (consume('use')) state.target?.go();
@@ -118,9 +123,16 @@ export function createWorld(save, hooks) {
     if (save.restored) state.bloom = Math.min(1, state.bloom + dt * 0.22);
     const inSecret = p.x > 680 && p.x < 920 && p.y < 200;
     state.cover += ((inSecret ? 0 : 1) - state.cover) * Math.min(1, dt * 5);
-    for (const f of state.fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 240 * dt; f.life -= dt; }
+    for (const f of state.fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.soft ? -10 : 240) * dt; f.life -= dt; }
     state.fx = state.fx.filter((f) => f.life > 0);
     state.follow(viewW, Math.min(1, dt * 6));
+  };
+  // tijdens een gesprek: netjes naast elkaar staan en de camera komt dichterbij
+  state.idle = (dt, viewW, lift = 0) => {
+    state.t += dt; state.target = null; state.lift += (lift - state.lift) * Math.min(1, dt * 4); state.zoom += (1.32 - state.zoom) * Math.min(1, dt * 3);
+    const n = LEVEL.npcs.find((o) => Math.abs(o.x - p.x) < 75);
+    if (n && p.ground) { const side = p.x <= n.x ? -1 : 1, d = n.x + side * 66 - p.x; p.vx = Math.abs(d) > 3 ? Math.sign(d) * 110 : 0; p.x += Math.abs(d) > 3 ? p.vx * dt : 0; p.face = p.vx ? Math.sign(p.vx) : -side; } else p.vx = 0;
+    state.follow(viewW, Math.min(1, dt * 4));
   };
   state.follow = (viewW, k = 1) => {
     const tx = Math.max(0, Math.min(LEVEL.width - viewW, p.x + p.face * 60 - viewW / 2));

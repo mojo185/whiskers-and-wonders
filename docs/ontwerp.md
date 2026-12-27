@@ -4,6 +4,8 @@
 - **Webgame (HTML, Canvas, JavaScript) in plaats van Godot** (gekozen door de opdrachtgever). Eén codebasis voor Android, iOS en computer via GitHub Pages; geen build-stap en geen externe bibliotheken.
 - **2.5D zijaanzicht** met parallaxlagen; camera volgt vloeiend.
 - **Drie diertjes** (vosje, katje, konijntje) met dezelfde mogelijkheden.
+- **Beeldstijl:** geschilderd sprookjesbos. Vóór het herstel koel maanlicht; het diertje draagt een kring van kleur mee die groeit met elk lichtje. Bij de Hartboom rolt de kleur als een golf over het hele beeld.
+- Vereist WebGL2 (iOS 15+, gangbare Android-browsers). De resolutie zakt vanzelf als het toestel het niet bijhoudt; *Zuinige beelden* zet gloed en mist uit.
 - Beelden en geluid worden door de code gemaakt. Voorlezen gebruikt de stem van het toestel (of die offline werkt verschilt per toestel).
 
 ## Structuur
@@ -11,7 +13,10 @@
 |---|---|
 | js/level.js | inhoud van het gebied en alle teksten (data) |
 | js/world.js | beweging, interacties, puzzel, voortgang |
-| js/render.js, characters.js | tekenen |
+| js/render.js | beeldopbouw in lagen, camera, wat waar staat |
+| js/gl.js | WebGL2: sprites, spiegelend water, gloed, zonnestralen, kleurgolf |
+| js/art.js | schildert alle decorstukken bij het opstarten |
+| js/characters.js | figuren: botten, vacht, gezicht, animatie |
 | js/input.js | toetsenbord, controller, touch |
 | js/ui.js, main.js | menu's, gesprekken, hoofdlus |
 | js/save.js | 3 vakken, versienummer, reservekopie |
@@ -35,7 +40,8 @@
 
 ## Risico's
 - iOS kan browseropslag wissen als het spel niet op het beginscherm staat.
-- Beeldkwaliteit is begrensd door getekende vormen; een illustrator of assetpakket kan later de tekeningen vervangen.
+- Snelheid en batterijverbruik zijn nog niet op echte toestellen gemeten.
+- De figuren zijn code-poppetjes; voor echt AAA-niveau is een illustrator/animator nodig.
 
 ## Bij een nieuwe versie
 Verhoog `CACHE` in sw.js als bestanden hernoemd of verwijderd worden.
