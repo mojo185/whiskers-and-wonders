@@ -23,3 +23,4 @@ Open het spel één keer met internet; daarna werkt het offline.
     node tests/zee.mjs               # speelt de Onderwaterwereld uit
     node tests/berg.mjs              # speelt de Kristalbergen uit
     node tests/wolk.mjs              # speelt het Wolkenrijk en de finale uit
+    node tests/ballon.mjs            # tikt op de doe-ballonnen in alle gebieden

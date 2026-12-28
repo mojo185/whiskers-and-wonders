@@ -241,11 +241,11 @@ await m.waitForTimeout(200); check((await st(m)).y < 400, 'touch: springen');
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await m.waitForTimeout(600); await m.screenshot({ path: `${shots}/9-telefoon-spel.png` });
 
-// gesprek openen met de handknop: de eerste zin moet blijven staan
+// gesprek openen met de doe-ballon: de eerste zin moet blijven staan
 await m.evaluate(() => { const w = window.__ww.world; w.player.x = 500; w.player.y = 430; w.player.vx = 0; w.s.talkedOwl = false; }); await m.waitForTimeout(200);
-const ub = await m.locator('#btnUse').boundingBox(), up = { x: ub.x + ub.width / 2, y: ub.y + ub.height / 2 };
+const ub = await m.locator('#act').boundingBox(), up = { x: ub.x + ub.width / 2, y: ub.y + ub.height / 2 };
 const line0 = 'Ah, je bent wakker'; await m.touchscreen.tap(up.x, up.y); await m.waitForTimeout(350);
-check((await m.locator('#line').textContent()).startsWith(line0), 'touch: eerste zin blijft staan na de handknop');
+check((await m.locator('#line').textContent()).startsWith(line0), 'touch: eerste zin blijft staan na de doe-ballon');
 await m.touchscreen.tap(up.x, up.y); await m.waitForTimeout(100); check((await m.locator('#line').textContent()).startsWith(line0), 'touch: ongeduldig tikken slaat de eerste zin niet over');
 await m.waitForTimeout(900); await m.locator('#line').tap(); await m.waitForTimeout(150); check(!(await m.locator('#line').textContent()).startsWith(line0), 'touch: daarna gaat tikken gewoon verder');
 

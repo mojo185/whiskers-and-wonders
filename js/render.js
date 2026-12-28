@@ -80,6 +80,11 @@ function birds(p, t) {
     put(A[`bird${b.k}0`], b.x, 429 - h, { flip: fl, rot: peck * fl });
   }
 }
+// waar op het scherm (in css-pixels) ligt een punt uit de wereld?
+export function toScreen(state, w, x, y) {
+  const z = state.zoom || 1, f = cssW / w, fxp = Math.max(0, Math.min(w, state.player.x - state.cam)), sy = (y - state.camY - 450) * z + 450 - (state.lift || 0);
+  return [((x - state.cam - fxp) * z + fxp) * f, cssH - (VIEW_H - sy) * f];
+}
 export function render(state, w, settings) {
   if (!ready || window.__ww.draw === false) return; adapt(performance.now());
   const { cam, camY, t, s, player, fx, bloom } = state, low = settings.lowQuality || calm, H = cssH / (cssW / w), top = VIEW_H - H;
@@ -236,7 +241,8 @@ export function render(state, w, settings) {
   const ponds = PONDS.filter(([a, b]) => b > cam && a < cam + w), wl = 466 - camY;
   if (ponds.length && V(wl) > 0) { G.water({ line: V(wl), bottom: Math.max(-0.02, V(546)), t, wx: cam, px: w, spans: ponds.map(([a, b]) => [U(a - 3 - cam), U(b + 3 - cam)]) }); for (const g of ponds) for (const [x, f] of [[g[0], 1], [g[1], -1]]) put(A.cliff, x, 430, { flip: f }); }
   }
-  const tg = state.target || state.tip; if (tg) { G.setKeep(1); const { x, y } = tg, by = y - 122 + Math.sin(t * 5) * 4; light(x, by, 48, gold, 0.4); put(A.bubble, x, by); const gs = (glyphs[tg.glyph] ||= glyphSprite(G, tg.glyph)); put(gs, x, by, { k: 0.8 }); G.setKeep(0); }
+  if (state.target) { G.setKeep(1); light(state.target.x, state.target.y - 46, 78 + Math.sin(t * 5) * 6, gold, 0.32); G.setKeep(0); } // de ballon zelf is een echte knop (main.js)
+  const tg = state.tip; if (tg) { G.setKeep(1); const { x, y } = tg, by = y - 122 + Math.sin(t * 5) * 4; light(x, by, 48, gold, 0.4); put(A.bubble, x, by); const gs = (glyphs[tg.glyph] ||= glyphSprite(G, tg.glyph)); put(gs, x, by, { k: 0.8 }); G.setKeep(0); }
 
   // --- voorgrond, onscherp ---
   G.setView(base); vx0 = 0; vx1 = w;

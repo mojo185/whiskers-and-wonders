@@ -12,7 +12,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:#14282a;font-family:
 #stickKnob{position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;background:#fff}
 .tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:4px solid #fff;color:#fff;opacity:var(--a);font-size:calc(38px*var(--s));width:calc(96px*var(--s));height:calc(96px*var(--s))}
 #btnJump{right:calc(24px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));background:#2f9e6e}
-#btnUse{right:calc(40px + 100px*var(--s) + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));background:#d98b2b}
 .tbtn.down{filter:brightness(1.3);transform:scale(.94)}
 #dialog{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(720px,94vw);display:flex;gap:14px;align-items:center;background:#fff8e8;border:4px solid #7a5a3a;border-radius:24px;padding:12px 18px;z-index:4;cursor:pointer}
 #portrait{width:88px;height:88px;flex:none}
@@ -56,7 +55,7 @@ table{margin:0 auto 10px;border-collapse:collapse}td{padding:4px 12px;text-align
 #counter{height:48px;line-height:28px}
 #pauseBtn{background:linear-gradient(#3b2a6ae0,#241a4ae0);border-color:#ffd98a}
 .tbtn{border-color:#ffffffd0;box-shadow:inset 0 4px 12px #ffffff80,0 6px 18px #0a062a80}
-#btnJump{background:radial-gradient(circle at 40% 30%,#8ff0b4,#2f9e7e 70%)}#btnUse{background:radial-gradient(circle at 40% 30%,#ffd98a,#e8803a 70%)}
+#btnJump{background:radial-gradient(circle at 40% 30%,#8ff0b4,#2f9e7e 70%)}
 #stickBase{background:radial-gradient(circle,#ffffff14,#ffffff40)}#stickKnob{background:radial-gradient(circle at 40% 30%,#fff,#d8d0f0);box-shadow:0 4px 12px #0a062a80}
 #dialog{background:linear-gradient(#fffaf0f8,#ffeed0f8);border:3px solid #ffd98a;box-shadow:0 0 0 4px #6b3a5acc,0 14px 44px #0a062a99;border-radius:28px}
 #portrait{border-radius:22px;background:radial-gradient(circle at 60% 30%,#ffe9b0,#8fd0b8 60%,#5a8ac0)}
@@ -69,3 +68,16 @@ table{margin:0 auto 10px;border-collapse:collapse}td{padding:4px 12px;text-align
 #stickBase,#stickKnob{pointer-events:none;will-change:transform}
 #fps{position:fixed;left:50%;top:env(safe-area-inset-top);transform:translateX(-50%);z-index:7;background:#0009;color:#fff;font:14px monospace;padding:3px 10px;border-radius:0 0 8px 8px;pointer-events:none}
 #next{transition:opacity .2s}#dialog.wait #next{opacity:.25}#portrait{cursor:pointer}
+
+/* de doe-ballon: verschijnt bij het ding zelf, tik erop en het gebeurt */
+#act{position:fixed;left:0;top:0;z-index:3;width:var(--p,92px);height:var(--p,92px);margin:calc(var(--p,92px)/-2) 0 0 calc(var(--p,92px)/-2);border:0;background:none;padding:0;pointer-events:none;visibility:hidden;cursor:pointer;will-change:transform}
+#act.on{visibility:visible;pointer-events:auto}
+#act::before{content:'';position:absolute;inset:-14px}
+#actIcon{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 40% 28%,#fff,#fff3d4 60%,#ffdf9c);border:4px solid #ffb84a;box-shadow:0 0 0 4px #6b3a5acc,0 8px 22px #0a062a99;color:#7a3f8c;font-size:calc(var(--p,92px)*.52);line-height:1;font-weight:900}
+#actIcon::after{content:'';position:absolute;left:50%;bottom:-17px;margin-left:-10px;border:10px solid transparent;border-top:12px solid #6b3a5acc;border-bottom:0}
+#act.on #actIcon{animation:actIn .22s cubic-bezier(.3,1.7,.5,1),actBob 1.1s .22s ease-in-out infinite alternate}
+#act.down #actIcon{animation:none;transform:scale(.88);filter:brightness(1.12)}
+#actKey{position:absolute;right:-8px;bottom:-6px;min-width:36px;height:36px;border-radius:18px;display:grid;place-items:center;font:900 20px ui-rounded,system-ui,sans-serif;background:#3b2a6a;color:#fff;border:3px solid #ffd98a;pointer-events:none}
+#actKey.tap{background:none;border:0;font-size:32px;right:-14px;bottom:-14px;animation:actTap 1.1s ease-in-out infinite}
+@keyframes actIn{from{transform:scale(.2)}}@keyframes actBob{to{transform:scale(1.07)}}@keyframes actTap{50%{transform:translate(-9px,-9px) scale(.9)}}
+@media (prefers-reduced-motion:reduce){#act.on #actIcon,#actKey.tap{animation:none}}

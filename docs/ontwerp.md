@@ -11,7 +11,7 @@
 - Beelden en geluid worden door de code gemaakt. Figuren spreken standaard een zachte fantasietaal; de toestelstem is een keuze bij Instellingen. Echte Nederlandse stemmen vragen opnames of een spraakdienst.
 
 - **Vlindersprong (dubbele sprong):** gekregen bij de windbloem, meteen te oefenen op een muur en een vijver zonder gevaar. Opent ook een hoge tak in het begingebied.
-- **Schaduwbolletje:** huppelt, kondigt aan (trilt), rolt, is dan duizelig. Drie keer kietelen (✋ of erop springen) maakt het je vriend. Botsen duwt je opzij, je verliest niets; na vier botsingen rolt het trager. Je mag er ook overheen springen.
+- **Schaduwbolletje:** huppelt, kondigt aan (trilt), rolt, is dan duizelig. Drie keer kietelen (tik op 😆 of erop springen) maakt het je vriend. Botsen duwt je opzij, je verliest niets; na vier botsingen rolt het trager. Je mag er ook overheen springen.
 - **Opslag versie 2:** oude spellen worden omgezet; wie al voorbij de oefenmuur was, krijgt de vleugels.
 
 - **Ruime sprongen:** 155 hoog (was 128), landen met een teen op de rand, 0,18 s speling, kort tikken geeft bijna een volle sprong. In het water vallen brengt je terug naar de oever waar je sprong.
@@ -53,7 +53,7 @@ Heenreis: de walvis in de Onderwaterwereld, zodra de Maanparel straalt, of via P
 2. **Klimwantjes (nieuwe vaardigheid):** tegen een muur met kristalgrepen duwen is omhoog, loslaten is blijven hangen, wegduwen is loslaten.
 3. **Lichtpuzzel:** elk draaikristal schiet het licht weg in de richting van zijn punt (vier standen). Eerst één kristal, dan vier op twee hoogtes. Na 45 s licht het juiste kristal op. Licht smelt de ijsdeuren.
 4. **Toren:** planken, een zwevend kristal en een klimpilaar. Ben je eenmaal boven, dan rijdt de kabelbaan.
-5. **Yoep de yeti:** een sneeuwballengevecht, geen strijd. Een roze cirkel toont waar zijn bal valt; pak zelf een bal (✋) en gooi (✋). Drie keer raak. Na vier keer geraakt worden gooit hij trager.
+5. **Yoep de yeti:** een sneeuwballengevecht, geen strijd. Een roze cirkel toont waar zijn bal valt; pak zelf een bal (tik op ⚪) en gooi (tik op 🎯). Drie keer raak. Na vier keer geraakt worden gooit hij trager.
 6. De Noordster terug op de top brengt het noorderlicht. Geheim: drie pinguïnkuikens op hoge plekjes geven oorwarmers.
 
 ## Wolkenrijk (vijfde gebied, finale)
@@ -70,6 +70,10 @@ Heenreis: de luchtballon op de top van de Kristalbergen, zodra het noorderlicht 
 6. De Regenboogbron wekken: regenboog, feest en slot. Geheim: de regenboogcape op het verborgen eiland onder de sterren.
 
 Vallen brengt je terug op het laatste eiland. `js/klim.js` bevat het klimmen, gedeeld met de Kristalbergen.
+
+## De doe-ballon
+
+Er is geen losse actieknop. Staat je diertje dicht genoeg bij iets, dan verschijnt daar een grote ronde ballon met een plaatje van wat er gebeurt (💬 praten, ⚙️ pakken, 😆 kietelen, 🎯 gooien). Tikken of klikken voert het uit. Het hoekje toont 👆, of bij controller en toetsenbord de juiste knop. De ballon blijft binnen beeld en gaat nooit onder de stick of springknop liggen. Een doel krijgt zijn plaatje via `glyph` in `targets()`.
 
 ## Gebieden toevoegen
 `js/kern.js` bevat alles wat elk gebied deelt (beweging, zweven, deeltjes, camera). Een gebied bestaat uit: spelregels en leveldata (`vallei.js`), beelden (`art-vallei.js`, pas geladen bij het reizen) en opbouw (`render-vallei.js`). Bij het reizen worden de beelden van het vorige gebied uit het geheugen verwijderd.
@@ -105,7 +109,7 @@ Vallen brengt je terug op het laatste eiland. `js/klim.js` bevat het klimmen, ge
 |---|---|---|---|
 | Lopen/rennen | stick | linkerstick, D-pad | pijltjes, A/D (Shift = wandelen) |
 | Springen | ⤒ | A | spatie |
-| Doe iets | ✋ | X of Y | E, Enter |
+| Doe iets | tik op de ballon bij het ding | X of Y | E, Enter (of klik op de ballon) |
 | Terug | knop | B | Esc |
 | Pauze | ❚❚ | Start | Esc, P |
 

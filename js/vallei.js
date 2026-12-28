@@ -33,7 +33,7 @@ const TALK = {
   lapje: [['Welkom in de Speelgoedvallei! Ooit draaide hier alles vrolijk rond.', '🧸 🎠'], ['De Grote Speeldoos is stilgevallen. Nu beweegt er bijna niets meer.', '🎵 ➜ 🤫'], ['Zoek de gouden sleutel en wind haar weer op!', '🔑 ➜ 🎠']],
   lapje2: [['De Grote Speeldoos staat helemaal achteraan. Jij kunt het!', '➡️ 🎠']],
   lapje3: [['Hoor je dat? Alles danst weer! Dank je wel, lieverd.', '🎵 🧸 💛']],
-  popjes: [['De poort is stuk! De tandwielen zijn van de muur gevallen.', '⚙️ ⬇️'], ['Pak een tandwiel en zoek de plek die even groot is.', '✋ ⚙️ ➜ ⭕']],
+  popjes: [['De poort is stuk! De tandwielen zijn van de muur gevallen.', '⚙️ ⬇️'], ['Pak een tandwiel en zoek de plek die even groot is.', '👆 ⚙️ ➜ ⭕']],
   popjes2: [['Klik, klak, klaar! Alles past.', '⚙️ ⚙️ ⚙️']],
   parasol: [['Een zweefparasol! Houd springen ingedrukt, dan zweef je.', '⤒ ⏳ ➜ ☂️'], ['De ventilatoren blazen je omhoog!', '🌀 ⬆️']],
   tracks: [['Zet de wissels goed. Dan rijdt het treintje naar de sleutel!', '🔀 🚂 ➜ 🔑']],
@@ -141,9 +141,9 @@ export function createValley(save, hooks) {
       { x: V.train, y: 430, glyph: '🚂', far: 80, go: () => hooks.travel('bos') },
       ...(q.restored ? [{ x: V.sub, y: 430, glyph: '🚢', far: 90, go: () => hooks.travel('zee') }] : []),
       ...V.npcs.map((n) => ({ x: n.x, y: 430, glyph: '💬', go: () => talk(n.id) })),
-      ...(q.gate ? [] : [...G.pick.map(([x], i) => i).filter(lying).map((i) => ({ x: G.pick[i][0], y: 430, glyph: '✋', go: () => takeGear(i) })), ...G.axle.map(([x], i) => i).filter((i) => !state.gears[i]).map((i) => ({ x: G.axle[i][0], y: 430, glyph: state.carry === null ? '?' : '⚙️', far: 56, go: () => placeGear(i) }))]),
+      ...(q.gate ? [] : [...G.pick.map(([x], i) => i).filter(lying).map((i) => ({ x: G.pick[i][0], y: 430, glyph: '⚙️', go: () => takeGear(i) })), ...G.axle.map(([x], i) => i).filter((i) => !state.gears[i]).map((i) => ({ x: G.axle[i][0], y: 430, glyph: state.carry === null ? '?' : '⚙️', far: 56, go: () => placeGear(i) }))]),
       ...(q.tracks || state.ride ? [] : [{ x: T.go, y: 430, glyph: '🚂', go: ride }, ...T.levers.map((x, i) => ({ x, y: 430, glyph: '🔀', go: () => flip(i) }))]),
-      ...(b.mode === 'friend' ? [{ x: b.x, y: 430, glyph: '💬', far: 60, go: () => talk('blik') }] : b.mode === 'dizzy' && b.time > 0.3 ? [{ x: b.x, y: 430, glyph: '✋', far: 100, go: hitBlik }] : []),
+      ...(b.mode === 'friend' ? [{ x: b.x, y: 430, glyph: '💬', far: 60, go: () => talk('blik') }] : b.mode === 'dizzy' && b.time > 0.3 ? [{ x: b.x, y: 430, glyph: '😆', far: 100, go: hitBlik }] : []),
       ...(q.blik && !q.restored ? [{ x: V.box.x, y: 430, glyph: '🔑', far: 80, go: wind }] : []),
     ];
   }

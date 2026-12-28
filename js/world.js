@@ -156,9 +156,9 @@ export function createWorld(save, hooks) {
     return [
       ...LEVEL.npcs.map((n) => ({ x: n.x, y: n.y, glyph: '💬', go: () => talk(n.id) })),
       ...LEVEL.mushrooms.map((m, i) => ({ x: m.x, y: m.y, glyph: '♪', go: () => pushMushroom(i) })),
-      ...(state.shade.friend ? [{ x: state.shade.x, y: 430, glyph: '💬', go: () => talk('shade') }] : state.shade.mode === 'dizzy' ? [{ x: state.shade.x, y: 430, far: 70, glyph: '✋', go: tickle }] : []),
+      ...(state.shade.friend ? [{ x: state.shade.x, y: 430, glyph: '💬', go: () => talk('shade') }] : state.shade.mode === 'dizzy' ? [{ x: state.shade.x, y: 430, far: 70, glyph: '😆', go: tickle }] : []),
       ...(save.mirrors ? [] : LEVEL.light.mirrors.map((m, i) => ({ x: m.x, y: m.feet, glyph: '↻', go: () => turnMirror(i) }))),
-      ...(state.cloud.mode === 'tired' && state.cloud.time > 0.6 ? [{ x: state.cloud.x, y: 430, far: 95, glyph: '✋', go: hitCloud }] : []),
+      ...(state.cloud.mode === 'tired' && state.cloud.time > 0.6 ? [{ x: state.cloud.x, y: 430, far: 95, glyph: '😆', go: hitCloud }] : []),
       ...(save.restored || !save.cloud ? [] : [{ x: LEVEL.tree.x, y: 430, glyph: save.seed ? '🌱' : '?', go: useTree }]),
       ...(save.restored ? [TRAIN] : []),
     ];

@@ -68,7 +68,7 @@ export function createCore({ save, hooks, level, prog, ground, fall = ['splash',
   function collectSparks() { level.sparks.forEach(([x, y], i) => { if (!prog.sparks.includes(i) && near(x, y)) { prog.sparks.push(i); sfx('spark'); burst(x, y, '#ffe27a'); persist(); } }); }
   // kiest het dichtstbijzijnde ding waar je iets mee kunt doen
   function aim(list) {
-    let best = null; for (const o of list) { const d = Math.abs(o.x - p.x); if (d < (o.far || 48) && Math.abs(o.y - p.y) < (o.fary || 40) && (!best || d < Math.abs(best.x - p.x))) best = o; }
+    let best = null; for (const o of list) { const d = Math.abs(o.x - p.x); if (d < (o.far || 60) && Math.abs(o.y - p.y) < (o.fary || 40) && (!best || d < Math.abs(best.x - p.x))) best = o; }
     state.target = best; state.glyph = best?.glyph || ''; if (consume('use')) best?.go();
   }
   function common(dt, viewW) {

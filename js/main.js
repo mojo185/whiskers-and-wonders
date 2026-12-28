@@ -6,7 +6,7 @@ import { createValley } from './vallei.js';
 import { createZee } from './zee.js';
 import { createBerg } from './berg.js';
 import { createWolk } from './wolk.js';
-import { render, initRender, switchArea, artArea, setSize, stats, VIEW_H } from './render.js';
+import { render, initRender, switchArea, artArea, setSize, stats, VIEW_H, toScreen } from './render.js';
 import { showMenu, closeMenu, menuOpen, updateMenu, animalCard } from './ui.js';
 import { ANIMALS, drawNpc } from './characters.js';
 
@@ -23,11 +23,13 @@ const build = (data, hooks) => ({ vallei: createValley, zee: createZee, berg: cr
 const demos = {};
 const demoWorld = () => (demos[artArea()] ||= (() => { const d = build({ ...full(), area: artArea() }, QUIET); if (d.cloud) d.cloud.x = -900; return d; })()); // wolk niet achter de titel
 
+const remeasure = () => { measured = false; };
+let measured = false;
 function resize() {
   const w = innerWidth, h = innerHeight;
   // minstens 800 breed tonen; op 4:3-tablets is er meer lucht te zien
   scale = Math.min(h / VIEW_H, w / 800);
-  viewW = w / scale;
+  viewW = w / scale; remeasure();
   setSize(w, h, Math.min(window.devicePixelRatio || 1, settings.lowQuality ? 1 : 2));
 }
 addEventListener('resize', resize);
@@ -215,7 +217,7 @@ function controlsMenu(back) {
       <tr><td>Zweven</td><td>⤒ vasthouden</td><td>A vasthouden</td><td>spatie vasthouden</td></tr>
       <tr><td>Zwemmen</td><td>stick alle kanten op</td><td>stick alle kanten op</td><td>pijltjes</td></tr>
       <tr><td>Klimmen</td><td>duw tegen de muur</td><td>duw tegen de muur</td><td>pijltje naar de muur</td></tr>
-      <tr><td>Doe iets</td><td>✋</td><td>X / □</td><td>E of Enter</td></tr>
+      <tr><td>Doe iets</td><td>tik op de ballon 👆</td><td>X / □</td><td>E of Enter</td></tr>
       <tr><td>Pauze</td><td>❚❚</td><td>Start</td><td>Esc</td></tr></table>`,
     items: [{ label: '↩ Terug', go: back }], back,
   });
@@ -270,12 +272,24 @@ function frame(now) {
     soundT = 0; const m = world?.sound(); setTheme(m ? m.theme : { vallei: 'feest', zee: 'zeefeest', berg: 'bergfeest', wolk: 'finale' }[artArea()] || 'blij'); setNature(m ? { wind: m.wind, vogels: m.vogels, water: m.water } : { wind: 0.4, vogels: 0.7, water: 0 });
     duck(!!dialog || (!!world && menuOpen()));
   }
-  refreshHud();
+  refreshHud(); placeAct();
   if (menuOpen() && (menuTick = (menuTick + dt * 30) % 1000) && Math.floor(menuTick) === Math.floor(menuTick - dt * 30)) { if (!world) demoT += dt; return; } // menu's: 30 beelden per seconde spaart batterij
   if (world) return drawWorld();
   if (busy) return;
   const demo = demoWorld(); demoT += dt; demo.t = demoT; demo.cam = demo.level.width - viewW - 150 + Math.sin(demoT * 0.12) * 140; demo.camY = demo.level.demoY || 0; demo.player.x = -400;
   render(demo, viewW, settings);
+}
+// --- de doe-ballon: een grote knop bij het ding waar je iets mee kunt ---
+const act = $('act'); let actGlyph = '', actOn = false, actKey = '', actP = 0, actS = '', stickR, jumpR;
+function placeAct() {
+  const g = !dialog && !menuOpen() && world?.target; if (!g) { if (actOn) { actOn = false; act.classList.remove('on', 'down'); } return; }
+  if (!measured || actS !== settings.size + input.device) { measured = true; actS = settings.size + input.device; actP = Math.round(Math.max(80, Math.min(124, innerHeight * 0.22)) * settings.size); act.style.setProperty('--p', `${actP}px`); stickR = $('stickBase').getBoundingClientRect(); jumpR = $('btnJump').getBoundingClientRect(); }
+  if (g.glyph !== actGlyph) $('actIcon').textContent = actGlyph = g.glyph;
+  const k = input.device === 'touch' ? '👆' : input.device === 'pad' ? (input.square ? '□' : 'X') : 'E'; if (k !== actKey) { $('actKey').textContent = actKey = k; $('actKey').className = k === '👆' ? 'tap' : ''; }
+  const h = actP / 2 + 10; let [x, y] = toScreen(world, viewW, g.x, g.y - 100); y -= h;
+  x = Math.max(h, Math.min(innerWidth - h, x)); y = Math.max(x > innerWidth - 90 - h || x < 130 + h ? h + 66 : h, y);
+  if (input.device === 'touch') for (const r of [stickR, jumpR]) if (r.width && x + h > r.left && x - h < r.right && y + h > r.top) y = r.top - h; // nooit onder een duim
+  act.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (!actOn) { actOn = true; act.classList.add('on'); }
 }
 async function boot() {
   resize(); setupTouch();

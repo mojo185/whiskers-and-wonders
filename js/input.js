@@ -32,7 +32,7 @@ function readPad() {
   const out = { x: 0, y: 0, jump: false };
   const now = {};
   for (const p of pads) {
-    const b = (i) => !!p.buttons[i]?.pressed;
+    const b = (i) => !!p.buttons[i]?.pressed; input.square = /054c|dualshock|dualsense|playstation/i.test(p.id);
     let ax = p.axes[0] || 0, ay = p.axes[1] || 0;
     if (Math.abs(ax) < 0.25) ax = 0;
     if (b(14)) ax = -1; if (b(15)) ax = 1;
@@ -88,6 +88,6 @@ export function setupTouch() {
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, () => { el.classList.remove('down'); up?.(); });
   };
   button(document.getElementById('btnJump'), () => { touch.jump = true; press('jump'); }, () => { touch.jump = false; });
-  button(document.getElementById('btnUse'), () => press('use'));
+  button(document.getElementById('act'), () => press('use')); // de doe-ballon bij het ding zelf
   document.getElementById('pauseBtn').addEventListener('click', (e) => { e.currentTarget.blur(); press('pause'); });
 }

@@ -39,8 +39,8 @@ const TALK = {
   pip2: [['Alle kuikens zijn thuis! Lekker warm bij elkaar.', '🐧 🐥🐥🐥 💛']],
   oor: [['Je hebt al mijn kuikens gevonden! Deze zijn voor jou: warme oorwarmers.', '🐥🐥🐥 ➜ 🎧 💛']],
   wanten: [['Klimwantjes! Loop tegen een muur met kristallen en je klimt omhoog.', '🧤 ➜ 🧗'], ['Laat je los? Dan blijf je gewoon hangen.', '✋ 😊']],
-  licht: [['Draai aan het kristal. Het licht schiet weg waar de punt heen wijst.', '✋ 🔄 ➜ ✨'], ['Met licht smelt je de ijsdeur!', '✨ ➜ 🧊 💧']],
-  yeti: [['Hoehoe! Ik ben Yoep! Eindelijk iemand om mee te spelen!', '👋 😄'], ['Sneeuwballengevecht! Pak een sneeuwbal en gooi hem naar mij!', '✋ ⚪ ➜ 😆']],
+  licht: [['Draai aan het kristal. Het licht schiet weg waar de punt heen wijst.', '👆 🔄 ➜ ✨'], ['Met licht smelt je de ijsdeur!', '✨ ➜ 🧊 💧']],
+  yeti: [['Hoehoe! Ik ben Yoep! Eindelijk iemand om mee te spelen!', '👋 😄'], ['Sneeuwballengevecht! Pak een sneeuwbal en gooi hem naar mij!', '👆 ⚪ ➜ 🎯 😆']],
   yeti2: [['Hahaha! Dat was het leukste gevecht ooit!', '⚪ 😆 💛'], ['O jee, is dit de Noordster? Ik dacht dat het een sneeuwbal was! Zet haar maar terug op de top.', '⚪ ❓ ➜ ⭐ ⬆️']],
   yeti3: [['Kom je morgen weer spelen? Ik maak vast nieuwe sneeuwballen!', '⚪⚪⚪ 💛']],
 };
@@ -158,12 +158,12 @@ export function createBerg(save, hooks) {
   }
   function restore() { if (q.restored || !q.ster) return; q.restored = true; persist(); sfx('win'); state.cheer = 5; burst(B.top.x, B.top.y - 130, '#fff2a8', 60); hooks.restored(); }
   function targets() {
-    if (state.ball) return [{ x: p.x, y: p.y, glyph: '⚪', go: throwBall }];
+    if (state.ball) return [{ x: p.x, y: p.y, glyph: '🎯', go: throwBall }];
     return [
       { x: B.whale, y: 430, glyph: '🐋', far: 90, go: () => hooks.travel('zee') },
       { ...B.mo, glyph: '💬', go: () => talk('mo') }, { ...B.pip, glyph: '💬', go: () => talk('pip') },
       ...B.kristal.map(([x, y], i) => ({ x, y: y + 60, glyph: '🔄', far: 56, fary: 45, go: () => turn(i), i })).filter((o) => !locked(o.i)),
-      ...B.piles.filter(([x]) => x < 6900 || !q.yeti || q.restored).map(([x, y]) => ({ x, y, glyph: '✋', far: 56, go: grab })),
+      ...B.piles.filter(([x]) => x < 6900 || !q.yeti || q.restored).map(([x, y]) => ({ x, y, glyph: '⚪', far: 56, go: grab })),
       ...(q.yeti ? [{ x: state.yeti.x, y: state.yeti.y, glyph: '💬', far: 80, go: () => talk('yeti') }] : []),
       ...(q.restored ? [{ x: B.balloon, y: -690, glyph: '🎈', far: 90, go: () => hooks.travel('wolk') }] : []),
       ...(q.ster && !q.restored ? [{ ...B.top, glyph: '⭐', far: 90, go: restore }] : []),
